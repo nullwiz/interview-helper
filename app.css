@@ -449,3 +449,14 @@ body.drawer .side { transform: none; box-shadow: 12px 0 40px rgba(0, 0, 0, .4) }
   .diagram .edge.new line { stroke-dashoffset: 0 }
   .g-viz.speaking i { height: 14px }
 }
+
+/* ── The model dialog (top bar → Model) */
+.model-btn { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block }
+.model-btn.unset { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)) }
+dialog.model-dlg { width: min(520px, calc(100vw - 24px)) }
+.mform { padding: 20px 22px }
+.mform h3 { font: 600 22px var(--serif); margin: 0 0 6px }
+.mform p { margin: 0 0 12px; font-size: 14px }
+.mf { display: block; margin-top: 10px }
+.mf > span { display: block; font-size: 13px; color: var(--soft) }
+.mf-hint { font-size: 12.5px; margin-top: 2px }

@@ -14,7 +14,7 @@ const llmModel = () => llmSetting('model') || LLM_DEFAULT[llmProvider()];
 const llmReady = () => llmProvider() === 'openai' || !!llmSetting('key');
 
 async function streamLLM(system, messages, onText) {
-  if (!llmReady()) throw new Error('no API key: add it under "Model" at the bottom of the menu');
+  if (!llmReady()) throw new Error('no API key: set one with the Model button in the top bar');
   const provider = llmProvider(), model = llmModel(), key = llmSetting('key');
   let res;
   if (provider === 'anthropic') {

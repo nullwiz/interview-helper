@@ -14,6 +14,7 @@
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <a class="brand" href="#">Interview prep, <i>out loud</i></a>
   <nav id="nav" aria-label="Sections"></nav>
+  <button class="search-btn model-btn" id="modelTop" title="The model that answers questions and reviews code">Model</button>
   <button class="search-btn" id="searchTop" aria-label="Search">Search <kbd id="searchKey"></kbd></button>
 </header>
 <div class="app">
@@ -22,6 +23,7 @@
 </div>
 <footer class="player" id="player" hidden></footer>
 <div class="scrim" id="scrim" hidden></div>
+<dialog class="palette model-dlg" id="modelDlg" aria-labelledby="modelDlgTitle"></dialog>
 <dialog class="palette" id="palette" aria-label="Search">
   <input id="q" placeholder="Search lessons, problems, designs, flashcards" autocomplete="off" spellcheck="false">
   <ul id="hits" role="listbox"></ul>
@@ -228,6 +230,39 @@ function nextBar(here) {
     h('span', { className: 'btn primary' }, 'Continue'));
 }
 
+// ── The model: Anthropic, or any OpenAI-compatible endpoint, hosted or local (llm.js). One dialog, opened from
+// the Model button in the top bar, the menu, or a lesson's "pick a model" hint.
+function showModel() {
+  $('modelTop').textContent = llmReady() ? llmModel() : 'Model: not set';
+  $('modelTop').classList.toggle('unset', !llmReady());
+}
+function openModel() {
+  const dlg = $('modelDlg');
+  const saved = () => { showModel(); renderSide(); window.guidedModelChanged?.(); };
+  const field = (k, label, props) => h('label', { className: 'mf' }, h('span', {}, label),
+    h('input', { className: 'field', autocomplete: 'off', spellcheck: false, value: localStorage.getItem(k) || '', ...props,
+      onchange: e => { localStorage.setItem(k, e.target.value.trim()); saved(); } }));
+  const draw = () => {
+    const openai = llmProvider() === 'openai';
+    dlg.replaceChildren(h('form', { method: 'dialog', className: 'mform' },
+      h('h3', { id: 'modelDlgTitle' }, 'Model'),
+      h('p', { className: 'faded' }, 'Answers your questions in a lesson and reviews your code. The key stays in this browser and is sent only to the endpoint below. Everything else works without a model.'),
+      h('label', { className: 'mf' }, h('span', {}, 'Provider'),
+        h('select', { className: 'field', onchange: e => { localStorage.setItem('provider', e.target.value); saved(); draw(); } },
+          h('option', { value: 'anthropic', selected: !openai }, 'Anthropic'),
+          h('option', { value: 'openai', selected: openai }, 'OpenAI-compatible: OpenAI, OpenRouter, Groq, Ollama, LM Studio…'))),
+      openai && field('base', 'Base URL', { placeholder: 'https://api.openai.com/v1', type: 'url' }),
+      openai && h('div', { className: 'faded mf-hint' }, 'Ollama: http://localhost:11434/v1 · LM Studio: http://localhost:1234/v1 · OpenRouter: https://openrouter.ai/api/v1'),
+      field('model', 'Model', { placeholder: LLM_DEFAULT[llmProvider()] + ' (default)' }),
+      field('key', 'API key', { type: 'password', placeholder: openai ? 'Leave blank for a local server' : 'sk-ant-…' }),
+      h('div', { className: 'rowx', style: 'justify-content:flex-end;margin-top:14px' }, h('button', { className: 'btn primary' }, 'Done'))));
+  };
+  draw();
+  dlg.onclose = saved;
+  dlg.showModal();
+}
+window.openModel = openModel;
+
 function toast(...kids) {
   const t = h('div', { className: 'toast', role: 'status' }, ...kids);
   $('toasts').replaceChildren(t);
@@ -250,17 +285,6 @@ function renderSide() {
   const group = (name, links, n, total) => h('details', { className: 'group', open: links.some(a => a.classList.contains('on')) },
     h('summary', {}, h('span', {}, name), h('span', { className: 'count' }, `${n}/${total}`), meter(n, total)), ...links);
   const groups = [...new Set(PROBLEMS.map(p => p.group))];
-  // Bring your own model: Anthropic, or any OpenAI-compatible endpoint, hosted or local (llm.js).
-  const setting = (k, props) => h('input', { className: 'field', autocomplete: 'off', spellcheck: false, value: localStorage.getItem(k) || '', ...props,
-    onchange: e => { localStorage.setItem(k, e.target.value.trim()); renderSide(); } });
-  const openai = llmProvider() === 'openai';
-  const provider = h('select', { className: 'field', 'aria-label': 'Provider', onchange: e => { localStorage.setItem('provider', e.target.value); renderSide(); } },
-    h('option', { value: 'anthropic', selected: !openai }, 'Anthropic'), h('option', { value: 'openai', selected: openai }, 'OpenAI-compatible (OpenAI, OpenRouter, Ollama, LM Studio…)'));
-  const modelBox = h('div', { style: 'padding: 0 8px' }, provider,
-    openai && setting('base', { placeholder: 'https://api.openai.com/v1 · http://localhost:11434/v1', 'aria-label': 'Base URL' }),
-    setting('model', { placeholder: 'Model (default ' + LLM_DEFAULT[llmProvider()] + ')', 'aria-label': 'Model' }),
-    setting('key', { type: 'password', placeholder: openai ? 'API key (blank for a local server)' : 'sk-ant-…', 'aria-label': 'API key' }),
-    h('div', { className: 'faded', style: 'font-size:13px' }, 'For questions in a lesson and code reviews. Stays in this browser and goes only to the endpoint above.'));
   $('side').replaceChildren(
     h('nav', {},
       ...SECTIONS.map(([href, label]) => link(href, label, false, 'jump')),
@@ -301,7 +325,7 @@ function renderSide() {
         Object.keys(DECKS).reduce((n, id) => n + known(id).size, 0), CARDS.length),
     ),
     h('div', { className: 'side-foot' },
-      h('details', {}, h('summary', {}, llmReady() ? `Model: ${llmModel()}` : 'Model: not set up'), modelBox),
+      h('button', { className: 'ghost-link', style: 'padding:6px 8px', onclick: openModel }, llmReady() ? `Model: ${llmModel()}` : 'Model: not set up'),
     ),
   );
 }
@@ -622,7 +646,10 @@ function renderProblem(p) {
       `My code:\n\`\`\`python\n${code.getValue()}\n\`\`\`\n\nLast test run:\n${results.innerText || '(not run yet)'}`;
     try {
       await streamLLM(REVIEW, [{ role: 'user', content: ask }], text => reviewOut.replaceChildren(h('div', { className: 'review' }, rich(text))));
-    } catch (e) { reviewOut.replaceChildren(h('div', { className: 'review' }, `Couldn't get a review: ${e.message}`)); }
+    } catch (e) {
+      reviewOut.replaceChildren(h('div', { className: 'review' }, e.message.startsWith('no API key')
+        ? h('span', {}, 'No model set up yet. ', h('button', { className: 'ghost-link', onclick: openModel }, 'Pick a model')) : `Couldn't get a review: ${e.message}`));
+    }
     review.disabled = false;
   };
   run.onclick = async () => {
@@ -792,6 +819,8 @@ addEventListener('keydown', e => {
   if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !e.target.closest('input, textarea, .CodeMirror'))) { e.preventDefault(); openPalette(); }
 });
 $('searchTop').onclick = openPalette;
+$('modelTop').onclick = openModel;
+showModel();
 $('menu').onclick = () => { document.body.classList.add('drawer'); $('scrim').hidden = false; };
 $('scrim').onclick = () => { document.body.classList.remove('drawer'); $('scrim').hidden = true; };
 addEventListener('keydown', e => e.key === 'Escape' && document.body.classList.contains('drawer') && $('scrim').click());

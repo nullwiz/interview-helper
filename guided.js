@@ -67,8 +67,22 @@ function renderGuided(g) {
   const audio = new Audio();
   // A chapter's recording is fetched whole and played from a blob: seeking to a sentence then works on any
   // static server, including python -m http.server, which does not answer range requests.
+  // A failed download is retried a few times and never cached, so one dropped request (common when the browser
+  // reaches the server across WSL) does not leave a chapter without its recording for the rest of the visit.
   const blobs = {};
-  const fetched = src => blobs[src] ??= fetch(src).then(r => r.ok ? r.blob() : Promise.reject(new Error(r.status))).then(b => URL.createObjectURL(b));
+  const download = async src => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const r = await fetch(src);
+        if (!r.ok) throw Object.assign(new Error(r.status), { status: r.status });
+        return URL.createObjectURL(await r.blob());
+      } catch (e) {
+        if (e.status === 404 || attempt >= 3) throw e;
+        await new Promise(ok => setTimeout(ok, [300, 1000, 2500][attempt]));
+      }
+    }
+  };
+  const fetched = src => blobs[src] ??= download(src).catch(e => { delete blobs[src]; throw e; });
   // Recorded audio is used only when it was rendered from exactly the text on screen.
   // Voice is one switch for everything that makes or takes sound: narration, answers read aloud, the mic.
   // Off, a lesson is read along: Space and the arrows step through the sentences.
@@ -115,8 +129,8 @@ function renderGuided(g) {
   const hint = h('div', { className: 'g-hint', 'aria-live': 'polite' });
   const idleHint = () => {
     hint.classList.remove('hot');
-    hint.textContent = llmReady() ? (voiceOn() ? `Press T and ask out loud, or type. Answered by ${llmModel()}.` : `Type a question. Answered by ${llmModel()}.`)
-      : 'To ask questions, pick a model in the menu (at the bottom). Listening needs no key.';
+    hint.replaceChildren(...(llmReady() ? [voiceOn() ? `Press T and ask out loud, or type. Answered by ${llmModel()}.` : `Type a question. Answered by ${llmModel()}.`]
+      : ['To ask questions, ', h('button', { className: 'ghost-link', type: 'button', onclick: () => window.openModel() }, 'pick a model'), '. Listening needs no key.']));
   };
   const askForm = h('form', { className: 'g-askbar', onsubmit: e => { e.preventDefault(); const v = q.value; q.value = ''; ask(v); } },
     mic, q, h('button', { className: 'g-send', title: 'Ask', 'aria-label': 'Ask', innerHTML: guidedLine('M12 19V5M6 11l6-6 6 6', 18) }));
@@ -187,8 +201,8 @@ ${background}`;
       speak(full, true);
     } catch (e) {
       msgs.pop();
-      if (my === askSeq) ael.replaceChildren(h('span', { className: 'g-err' }, e.message.startsWith('no API key')
-        ? 'No model set up yet. Open the menu (top left), pick a model at the bottom, then ask again.' : `Couldn't get an answer: ${e.message.slice(0, 200)}`));
+      if (my === askSeq) ael.replaceChildren(h('span', { className: 'g-err' }, ...(e.message.startsWith('no API key')
+        ? ['No model set up yet. ', h('button', { className: 'ghost-link', type: 'button', onclick: () => window.openModel() }, 'Pick a model'), ', then ask again.'] : [`Couldn't get an answer: ${e.message.slice(0, 200)}`])));
     }
     if (my === askSeq && interrupted) thread.append(h('button', { className: 'g-back', onclick: () => play(st.s) }, '▸ Back to the lesson'));
     thread.scrollTop = thread.scrollHeight;
@@ -265,12 +279,20 @@ ${background}`;
         };
         tick();
       };
-      const missing = () => { if (my === st.token) { delete recorded[st.ch]; play(st.s); } };   // no file: use the browser's voice
+      // Only a recording that is really not there (404) falls back to the browser's voice. Anything else stops
+      // and says so: pressing play again downloads it again.
+      const missing = e => {
+        if (my !== st.token) return;
+        if (e?.status === 404) { delete recorded[st.ch]; return play(st.s); }
+        delete blobs[a.src]; delete audio.dataset.src;
+        st.playing = false; mark();
+        toast(h('span', {}, h('strong', {}, "Couldn't load this chapter's recording. "), 'Press play to try again.'));
+      };
       fetched(a.src).then(url => {
         if (my !== st.token) return;
         if (audio.dataset.src !== a.src) { audio.dataset.src = a.src; audio.src = url; }
         audio.onended = () => my === st.token && chapterEnd();
-        audio.onerror = missing;
+        audio.onerror = () => missing();
         audio.readyState >= 1 ? go() : audio.addEventListener('loadedmetadata', go, { once: true });
       }, missing);
     } else if (synth && !mute && voiceOn()) {
@@ -470,6 +492,7 @@ ${background}`;
       h('span', {}, h('kbd', {}, 'Space'), 'play / pause'), h('span', {}, h('kbd', {}, '←'), h('kbd', {}, '→'), 'sentence'),
       h('span', {}, h('kbd', {}, 'Ctrl'), h('kbd', {}, 'Enter'), 'run the code'), h('span', {}, h('kbd', {}, 'T'), 'interrupt and ask a question out loud'))));
 
+  window.guidedModelChanged = () => root.isConnected && idleHint();
   window.guidedStop = () => { halt(); if (rec) { rec.cancelled = true; rec.abort(); } };
   window.guidedKeys = e => {
     if (!root.isConnected || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || document.body.classList.contains('drawer')) return;
