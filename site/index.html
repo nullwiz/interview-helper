@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Interview prep, out loud</title>
+<meta name="description" content="Stop paying for interview hand-holding. Learn from your own agent. A Socratic tutor skill for your coding agent, and a free static app with 124 problems, 17 system designs and 5 narrated lessons.">
+<meta property="og:title" content="Interview prep, out loud">
+<meta property="og:description" content="Stop paying for interview hand-holding. Learn from your own agent.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23f0b34a'/></svg>">
+<style>
+/* The app's own palette and type (app.css), so the page looks like the thing it describes. */
+:root {
+  color-scheme: dark;
+  --bg: #13120f; --panel: #1b1a16; --raised: #24221d; --line: #302d26; --line-2: #4a453a;
+  --text: #efe9db; --soft: #b9b19d; --muted: #8d8572;
+  --accent: #f0b34a; --accent-ink: #1d1503; --hl: rgba(240, 179, 74, .16);
+  --c-k: #f0a868; --c-s: #a9cc85; --c-c: #7b7566;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f8f4ea; --panel: #fffdf8; --raised: #f1ebdd; --line: #e2dac8; --line-2: #c9bfa8;
+    --text: #25221a; --soft: #5c5646; --muted: #7b745f;
+    --accent: #a8650a; --accent-ink: #fff8ea; --hl: rgba(196, 128, 20, .15);
+    --c-k: #a4500e; --c-s: #456f1f; --c-c: #948c78;
+  }
+}
+* { box-sizing: border-box }
+html { -webkit-text-size-adjust: 100% }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16.5px/1.6 var(--sans) }
+a { color: inherit; text-underline-offset: 3px }
+code { font: .88em var(--mono); background: var(--raised); padding: .1em .38em; border-radius: 4px }
+pre { font: 13.5px/1.65 var(--mono); margin: 0; overflow-x: auto }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+.wrap { width: min(1080px, 100% - 40px); margin: 0 auto }
+
+header .wrap { display: flex; align-items: baseline; gap: 24px; padding: 22px 0 }
+.brand { font: 600 18px var(--serif); text-decoration: none; margin-right: auto }
+header a:not(.brand) { color: var(--soft); font-size: 15px; text-decoration: none }
+header a:not(.brand):hover { color: var(--text) }
+
+/* Opening: the claim on the left, a real tutoring exchange on the right */
+.open { display: grid; grid-template-columns: 7fr 5fr; gap: 56px; align-items: start; padding: 64px 0 88px }
+h1 { font: 600 clamp(36px, 5.2vw, 58px)/1.06 var(--serif); letter-spacing: -.015em; margin: 0; max-width: 15ch }
+.open p { font: 19px/1.55 var(--serif); color: var(--soft); max-width: 34em; margin: 22px 0 0 }
+.act { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; margin-top: 32px }
+.btn { display: inline-flex; align-items: center; min-height: 46px; padding: 0 22px; border-radius: 8px; background: var(--accent); color: var(--accent-ink);
+       font-weight: 600; text-decoration: none; border: 0; cursor: pointer; font-size: 16px; transition: filter .12s, transform .12s }
+.btn:hover { filter: brightness(1.07) }
+.btn:active { transform: scale(.98) }
+.act a:not(.btn) { color: var(--soft) }
+.chat { margin: 6px 0 0; padding: 0; list-style: none; font-size: 15px; border-left: 2px solid var(--line-2); padding-left: 20px }
+.chat li { margin: 0 0 14px }
+.chat .me { color: var(--text); font-family: var(--mono); font-size: 14px }
+.chat .me::before { content: "you  "; color: var(--muted) }
+.chat .tu { color: var(--soft) }
+.chat .tu::before { content: "tutor  "; color: var(--accent); font: 14px var(--mono) }
+.chat pre { color: var(--muted); font-size: 12.5px; margin-top: 6px }
+.chat pre b { color: var(--accent); font-weight: 400 }
+.cap { font-size: 13.5px; color: var(--muted); margin-top: 4px }
+
+/* Sections */
+section { padding: 72px 0; border-top: 1px solid var(--line) }
+h2 { font: 600 30px/1.2 var(--serif); margin: 0 0 14px; max-width: 26ch }
+section > .wrap > p { color: var(--soft); max-width: 40em; margin: 0 0 14px }
+
+/* The lesson, as it plays in the app */
+.lesson { display: grid; grid-template-columns: 5fr 7fr; margin-top: 32px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden }
+.say { list-style: none; margin: 0; padding: 18px 0; border-right: 1px solid var(--line); font: 16px/1.5 var(--serif); max-height: 520px; overflow-y: auto }
+.say li { padding: 8px 22px; color: var(--muted); cursor: pointer; border-left: 3px solid transparent; transition: color .15s }
+.say li:hover { color: var(--soft) }
+.say li.now { color: var(--text); border-left-color: var(--accent) }
+.code { padding: 18px 0; min-width: 0 }
+.code .ln { display: block; padding: 0 20px; white-space: pre; transition: background-color .2s }
+.code .ln.on { background: var(--hl) }
+.code .k { color: var(--c-k) } .code .s { color: var(--c-s) } .code .c { color: var(--c-c) }
+.bar { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--line); grid-column: 1 / -1; font-size: 14px; color: var(--muted) }
+.bar button { min-height: 36px; padding: 0 16px; font-size: 14px }
+.bar .track { flex: 1; height: 3px; background: var(--line); border-radius: 2px; overflow: hidden }
+.bar .track i { display: block; height: 100%; width: 0; background: var(--accent) }
+
+/* What's in the repository */
+.inv { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 56px; margin: 28px 0 0 }
+.inv div { display: grid; grid-template-columns: 92px 1fr; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--line) }
+.inv dt { font: 600 28px/1.1 var(--serif); color: var(--accent); font-variant-numeric: tabular-nums }
+.inv dd { margin: 0; color: var(--soft) }
+.inv dd b { color: var(--text); font-weight: 600 }
+
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; margin-top: 8px }
+.two h3 { font: 600 19px var(--serif); margin: 0 0 8px }
+.two p { color: var(--soft); margin: 0 0 14px }
+.shell { padding: 14px 16px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line) }
+.shell .c { color: var(--muted) }
+
+table { border-collapse: collapse; margin-top: 18px; font-size: 15px; width: 100%; max-width: 640px }
+td { padding: 9px 0; border-bottom: 1px solid var(--line); vertical-align: top }
+td:first-child { color: var(--soft); width: 44% }
+
+footer { padding: 40px 0 64px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14.5px }
+footer p { margin: 0 0 6px; max-width: 60em }
+
+@media (max-width: 860px) {
+  .open, .two, .inv { grid-template-columns: 1fr; gap: 40px }
+  .inv { gap: 0 }
+  .lesson { grid-template-columns: 1fr }
+  .say { border-right: 0; border-bottom: 1px solid var(--line); max-height: 260px }
+}
+</style>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="./">Interview prep, out loud</a>
+    <a href="app/">App</a>
+    <a href="https://github.com/nullwiz/interview-helper">GitHub</a>
+  </div>
+</header>
+
+<main>
+  <div class="wrap open">
+    <div>
+      <h1>Stop paying for interview hand-holding. Learn from your own agent.</h1>
+      <p>An open-source repo for interview prep. It turns the coding agent you already use into a tutor that asks before it tells, and gives you 124 problems, 17 system designs and 5 narrated lessons to practise on. It's free and runs in your browser.</p>
+      <div class="act">
+        <a class="btn" href="app/">Open the app</a>
+        <a href="https://github.com/nullwiz/interview-helper">Read the source</a>
+      </div>
+    </div>
+    <div>
+      <ul class="chat" aria-label="An example tutoring session">
+        <li class="me">tutor me on sliding window</li>
+        <li class="tu">Longest substring without repeating characters. The window is "abcb" and you just added the second b. Which end moves, and to where?</li>
+        <li class="me">the right end goes back to the start</li>
+        <li class="tu">Then how many characters do you read twice? Count them for "abcb".</li>
+        <li class="me">oh. left jumps past the first b, right never goes back</li>
+        <li class="tu">Yes. Now say it the way you would to an interviewer, in two sentences.
+<pre>grow / shrink rule   <b>████████░░</b> 4/5
+when to use a set    <b>██████░░░░</b> 3/5  ← next</pre></li>
+      </ul>
+      <div class="cap">The tutor skill asks one question at a time, and when you're wrong it asks a narrower question rather than telling you the answer.</div>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <h2>Lessons you listen to, with the code in front of you</h2>
+      <p>This is the first chapter of the hash tables lesson, exactly as it plays in the app. Press play to hear the recorded narration, or click a sentence. In the app the code is live: edit it, run it, and stop the voice at any point to ask a question.</p>
+      <div class="lesson" id="lesson">
+        <ol class="say" id="say"></ol>
+        <pre class="code" id="code"></pre>
+        <div class="bar">
+          <button class="btn" id="play" type="button">Play</button>
+          <span id="where">What a dict does with your key</span>
+          <span class="track"><i id="track"></i></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>What's in the repository</h2>
+      <p>Everything is data in plain JavaScript files, and every problem and lesson is checked by <code>node verify.mjs</code>.</p>
+      <dl class="inv">
+        <div><dt>124</dt><dd><b>Coding problems</b> in 22 groups, from five-minute prescreen questions to sliding window, graphs, DP and Python internals. Tests run in the page with real Python.</dd></div>
+        <div><dt>17</dt><dd><b>System designs.</b> Each diagram is revealed one step at a time, so you say the next box before you see it.</dd></div>
+        <div><dt>114</dt><dd><b>Flashcards</b> on system design, patterns, Python, DDIA concepts, SQL and React. You answer out loud, then flip.</dd></div>
+        <div><dt>31</dt><dd><b>Recorded chapters</b> across 5 lessons: SQL joins, hash tables, sliding window, Python DSLs and hydrating API data.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>The tutor runs in your agent</h2>
+      <div class="two">
+        <div>
+          <p>The skill is one markdown file, <code>skills/socratic-tutor/SKILL.md</code>. It starts with a few diagnostic questions, keeps a 0 to 5 level for each subskill, and raises a level only after two separate checks, one of them from memory. It runs your code rather than taking your word for it, and holds back the reference solutions until you have your own passing attempt.</p>
+          <p>It's adapted from <a href="https://github.com/janestreet/agent_skills/tree/master/socratic-tutor">Jane Street's socratic-tutor</a> (MIT), with additions for coding rounds, design rounds and timed mocks.</p>
+        </div>
+        <div>
+<pre class="shell">git clone https://github.com/nullwiz/interview-helper
+cd interview-helper
+claude          <span class="c"># or codex, or any agent that reads skills</span>
+
+&gt; tutor me on SQL joins
+&gt; mock interview me: design a rate limiter</pre>
+          <p class="cap" style="margin-top:10px">Elsewhere, copy <code>skills/socratic-tutor</code> into your agent's skills folder.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap two">
+      <div>
+        <h2>Any model, including a local one</h2>
+        <p>Asking questions in a lesson and getting a code review in the app use whichever model you set in the menu. The key stays in your browser and is sent only to that endpoint. Everything else in the app needs no model at all.</p>
+        <table>
+          <tr><td>Anthropic</td><td>your API key</td></tr>
+          <tr><td>OpenAI, OpenRouter, Groq</td><td>base URL, model, key</td></tr>
+          <tr><td>Ollama</td><td><code>http://localhost:11434/v1</code></td></tr>
+          <tr><td>LM Studio</td><td><code>http://localhost:1234/v1</code></td></tr>
+        </table>
+      </div>
+      <div>
+        <h2>The voice is already recorded</h2>
+        <p>The narration was generated once with Kokoro, an open text-to-speech model, and ships in the repository as 7 MB of MP3s. Listening downloads a file; nothing runs on your GPU or on a server.</p>
+        <p>A chapter that hasn't been recorded yet is read by your browser's built-in voice. A single switch turns voice off, and then you read along with the space bar and arrow keys.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>MIT licensed. To add a problem, design, lesson or flashcard, edit the data file, run <code>node verify.mjs</code> and open a pull request.</p>
+    <p><a href="https://github.com/nullwiz/interview-helper">github.com/nullwiz/interview-helper</a></p>
+  </div>
+</footer>
+
+<script>
+// The real first chapter of the hash tables lesson (guided-data.js), with its recording and sentence timings
+// (guided-audio.js). Highlights are line ranges in the code below.
+const CODE = `class Table:
+    def __init__(self, size=8):
+        self.buckets = [[] for _ in range(size)]
+
+    def put(self, key, value):
+        bucket = self.buckets[hash(key) % len(self.buckets)]   # 1. hash picks the bucket
+        for pair in bucket:
+            if pair[0] == key:                                  # 2. == finds the key inside it
+                pair[1] = value
+                return
+        bucket.append([key, value])
+
+    def get(self, key):
+        for k, v in self.buckets[hash(key) % len(self.buckets)]:
+            if k == key:
+                return v
+        raise KeyError(key)
+
+t = Table()
+for key in [3, 11, 19, 4, 7]:
+    t.put(key, f"value for {key}")
+t.put(11, "overwritten")
+
+print(t.get(19), "|", t.get(11))
+for i, bucket in enumerate(t.buckets):
+    print(i, [k for k, _ in bucket])`;
+const SAY = [
+  ['Hash tables come up on the recruiter call, so you need to explain one without an editor. Here is a tiny one.'],
+  ['A table is a row of buckets. This one has eight.', 2, 2],
+  ['To store a key, hash it, and take the remainder by the number of buckets. That picks one bucket.', 5, 5],
+  ['Then walk that one bucket, comparing with equals. If the key is already there, overwrite it. If not, append.', 6, 10],
+  ['A lookup is the same two steps. Hash to find the bucket. Equals to find the key inside it.', 12, 16],
+  ['So the cost of a lookup is the length of one bucket, not the size of the table. With a good hash, a bucket holds about one key. That is where constant time comes from.'],
+  ['Now look at the output. Three, eleven and nineteen all leave a remainder of three when divided by eight. They share a bucket. That is a collision, and the table still returns the right values.', 19, 20],
+  ['A real Python dictionary does not chain lists like this. It probes for another free slot in one flat array. The two steps are the same: hash first, then equals.'],
+];
+const STARTS = [0.15, 6.54, 9.76, 15.45, 21.96, 27.72, 37.47, 48.9], END = 58.66;
+
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+// Just enough Python colouring for this snippet: comments, strings, keywords.
+const paint = line => {
+  const hash = line.indexOf('#'), body = hash < 0 ? line : line.slice(0, hash), note = hash < 0 ? '' : line.slice(hash);
+  const out = esc(body).replace(/(f?"[^"]*")|\b(class|def|for|in|if|return|raise|print|range|enumerate|hash|len)\b/g,
+    (m, str, kw) => str ? `<span class="s">${str}</span>` : `<span class="k">${kw}</span>`);
+  return out + (note ? `<span class="c">${esc(note)}</span>` : '');
+};
+const codeEl = document.getElementById('code'), sayEl = document.getElementById('say');
+const lines = CODE.split('\n').map(l => { const s = document.createElement('span'); s.className = 'ln'; s.innerHTML = paint(l) || ' '; codeEl.append(s); return s; });
+const items = SAY.map(([t], i) => { const li = document.createElement('li'); li.textContent = t; li.onclick = () => seek(i); sayEl.append(li); return li; });
+
+let cur = -1;
+function show(i) {
+  if (i === cur) return;
+  cur = i;
+  items.forEach((li, j) => li.classList.toggle('now', j === i));
+  const [, a, b] = SAY[i] || [];
+  lines.forEach((l, j) => l.classList.toggle('on', a !== undefined && j >= a && j <= b));
+  const li = items[i];
+  if (li) sayEl.scrollTo({ top: li.offsetTop - sayEl.clientHeight / 3, behavior: 'smooth' });
+}
+
+const audio = new Audio('app/audio/guided/hash-tables/01.mp3');
+audio.preload = 'none';
+const btn = document.getElementById('play'), track = document.getElementById('track');
+btn.onclick = () => audio.paused ? audio.play() : audio.pause();
+audio.onplay = () => btn.textContent = 'Pause';
+audio.onpause = () => btn.textContent = 'Play';
+audio.onended = () => { btn.textContent = 'Play again'; };
+audio.ontimeupdate = () => {
+  let i = STARTS.length - 1;
+  while (i > 0 && audio.currentTime < STARTS[i] - 0.06) i--;
+  show(i);
+  track.style.width = Math.min(100, 100 * audio.currentTime / END) + '%';
+};
+audio.onerror = () => { btn.disabled = true; btn.textContent = 'No audio here'; };
+function seek(i) {
+  show(i);
+  if (!audio.paused || audio.currentTime > 0) audio.currentTime = STARTS[i];
+}
+show(0);
+</script>
+</html>

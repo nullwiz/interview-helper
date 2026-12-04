@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Interview prep, out loud</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="vendor/cm/codemirror.min.css">
+<link rel="stylesheet" href="vendor/cm/dialog.min.css">
+<link rel="stylesheet" href="app.css">
+
+<!-- One app: lessons a voice walks you through (guided.js) and the practice catalog (below). -->
+<header class="top">
+  <button class="ic menu" id="menu" aria-label="Open the catalog" title="Catalog">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="#">Interview prep, <i>out loud</i></a>
+  <nav id="nav" aria-label="Sections"></nav>
+  <button class="search-btn" id="searchTop" aria-label="Search">Search <kbd id="searchKey"></kbd></button>
+</header>
+<div class="app">
+  <aside class="side" id="side" aria-label="Catalog"></aside>
+  <main class="page" id="page"></main>
+</div>
+<footer class="player" id="player" hidden></footer>
+<div class="scrim" id="scrim" hidden></div>
+<dialog class="palette" id="palette" aria-label="Search">
+  <input id="q" placeholder="Search lessons, problems, designs, flashcards" autocomplete="off" spellcheck="false">
+  <ul id="hits" role="listbox"></ul>
+</dialog>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="vendor/cm/codemirror.min.js"></script>
+<script src="vendor/cm/python.min.js"></script>
+<script src="vendor/cm/runmode.min.js"></script>
+<script src="vendor/cm/searchcursor.min.js"></script>
+<script src="vendor/cm/dialog.min.js"></script>
+<script src="vendor/cm/vim.min.js"></script>
+<script src="grind-data.js"></script>
+<script src="design-data.js"></script>
+<script src="guided-data.js"></script>
+<script src="guided-audio.js"></script>
+<script src="guided.js"></script>
+<script src="llm.js"></script>
+<script>
+const DECKS = { sysdesign: 'System design', patterns: 'Pattern recognition', python: 'Python: say it out loud', ddia: 'DDIA: general context', sql: 'SQL and Postgres', react: 'React: Context and performance' };
+// ── The 15-minute prescreen: what to say about your own experience. Ranked first in the sidebar
+// because it is the only thing that is guaranteed to be asked. This is a template: replace each body
+// with your own words and each cue with the few words you'd glance at mid-sentence.
+// [question, budget, body, cue]
+const SPEECH = [
+  ['Walk me through your background', '~60s', `One sentence per role, each naming one thing you owned and what it changed. Oldest first, end on your current job, and stop. Let them pick where to dig.
+
+Shape
+- Years in the industry, and the kind of systems you build.
+- Each role: the company, the thing you owned, a number if you have one.
+- The languages you reach for first.
+
+Guardrails
+- Every sentence starts with what you did. If it starts with "we", rewrite it.
+- Under a minute. The details are for their follow-ups.`, `N yrs · what kind of systems
+role → the thing I owned
+role → the thing I owned + a number
+now → current thing
+languages`],
+
+  ['Why are you leaving?', '~30s', `Say what you want next, not what is wrong where you are. One reason, said plainly, then stop.
+
+If they push
+Have one honest sentence ready that does not criticise anyone.
+
+Guardrails
+- Never call your current team slow, bad or boring. Say the pace or the scope isn't yours.
+- They will wonder what you'd say about them.`, `what I want next
+one reason
+✗ no complaints`],
+
+  ['Why this company?', '~45s', `Two things you have already built that they need. Name the thing, where you built it, and why it maps to their problem.
+
+Show you looked
+Drop one specific detail from their product, engineering blog or job post.`, `1 thing I built → their problem
+2 thing I built → their problem
+one detail that shows I looked`],
+
+  ['What makes you different?', '~40s', `Make one claim about yourself and spend every sentence proving it. A claim with three pieces of evidence beats a timeline.
+
+Guardrails
+- Evidence, not adjectives.
+- Side projects are links, not stories. Offer to send them.`, `THE CLAIM
+evidence 1
+evidence 2
+evidence 3`],
+
+  ['Ask them this', '~20s', `One question whose answer tells you how the team really works: how priorities get set, what shipped last quarter, what is hard right now.
+
+Neutral delivery. Their reaction tells you more than their answer does.`, `one real question
+watch the reaction`],
+];
+const SPEECH_NOTES = `Before the call
+
+- Write your own version of every answer above, then say each one out loud with the clock running.
+- Every sentence starts with what you did. If a sentence starts with "we", rewrite it on the spot.
+- Keep three facts about yourself in reach: years of experience, the thing you are proudest of, a number.`;
+
+const PREP_DECKS = new Set(['sql', 'react']);   // decks for the topics on the PREP list
+// PREP: a focused track for one loop (SQL and APIs, Postgres consistency, hash tables), ranked by how often it comes up.
+const PREP_ORDER = [
+  ['Asked by name', ['d/tx-api', 'd/pg-consistency', 'd/sql-joins']],
+  ['Named topics', ['p/q-hash-collision', 'p/q-detect-collision', 'p/hydrate-tx', 'p/sql-left-join',
+    'p/sql-on-vs-where', 'p/sql-totals', 'p/sql-anti-join', 'p/sql-latest-per-user', 'p/tx-store', 'c/sql']],
+  ['Domain designs', ['d/accounting-reports', 'd/search-api']],
+  ['Warm-up', ['p/q-fizzbuzz', 'p/q-reverse-words', 'p/q-first-unique', 'p/q-anagram', 'p/q-contains-duplicate',
+    'p/q-flatten', 'p/q-most-common-word', 'p/q-merge-sorted', 'p/q-second-largest', 'p/q-move-zeroes',
+    'p/q-rle', 'p/q-is-prime', 'p/q-chunk', 'p/q-dedupe', 'p/q-roman', 'p/q-stock', 'p/q-common-prefix',
+    'p/q-flatten-dict', 'p/q-group-by', 'p/q-matrix-transpose']],
+  ['Only if backend is covered', ['d/react-context', 'c/react']],
+];
+// Everything is vendored so the page works offline (serve the folder; a blob worker can't load file:// URLs).
+const PYODIDE = new URL('vendor/pyodide/', location.href).href;   // Pyodide 0.26.4 core = Python 3.12
+const WHEELS = ['black-24.10.0', 'click-8.5.0', 'mypy_extensions-1.1.0', 'packaging-26.3', 'pathspec-0.12.1', 'platformdirs-4.13.3']
+  .map(w => new URL(`vendor/wheels/${w}-py3-none-any.whl`, location.href).href);
+const TIMEOUT_MS = 10000;
+const REVIEW = `You are a senior engineer running a coding interview and reviewing the candidate's Python. Be brief; it is read on a phone.
+- Code fails or is unfinished: name the bug or the missing idea as a hint, and do not write the full solution.
+- Code passes: say whether it meets the target complexity, point out anything an interviewer would push on (naming, edge cases, a cleaner idiom), and give one follow-up question they would likely ask next.
+Plain text apart from fenced code blocks.`;
+
+const $ = id => document.getElementById(id);
+// Props become properties, except hyphenated names (aria-*, data-*), which only work as attributes.
+const h = (tag, props = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k.includes('-') ? el.setAttribute(k, v) : el[k] = v;
+  el.append(...kids.filter(k => k != null && k !== false));
+  return el;
+};
+const load = k => { try { return localStorage.getItem('grind:' + k) } catch { return null } };
+const save = (k, v) => { try { localStorage.setItem('grind:' + k, v) } catch {} };
+const loadSet = k => new Set(JSON.parse(load(k) || '[]'));
+const saveSet = (k, set) => save(k, JSON.stringify([...set]));
+const solved = loadSet('solved'), designsDone = loadSet('designs');
+const pct = (n, d) => (d ? Math.round(100 * n / d) : 0) + '%';
+const meter = (n, d) => h('div', { className: 'meter' }, h('i', { style: `width:${pct(n, d)}` }));
+
+// ── Text: ``` fences become highlighted code; the rest becomes headings, paragraphs and bullet lists.
+function codeBlock(source) {
+  const pre = h('pre', { className: 'cm-s-ih' });
+  CodeMirror.runMode(source, 'python', pre);
+  return pre;
+}
+function prose(text) {
+  const out = [];
+  for (const block of text.trim().split(/\n\s*\n/)) {
+    const lines = block.split('\n');
+    // A short first line without end punctuation, followed by more lines, is a heading ("Functional", "1. Requirements (~5 min)").
+    if (lines.length > 1 && lines[0].length < 64 && !lines[0].startsWith('- ') && !/[.:,;]$/.test(lines[0])) out.push(h('h4', {}, lines.shift()));
+    let list = null, para = [], code = [];
+    const flush = () => {
+      if (para.length) out.push(h('p', {}, para.join('\n')));
+      if (code.length) out.push(h('pre', {}, code.join('\n')));   // plain: examples mix code and English
+      para = []; code = [];
+    };
+    // Examples in prompts ("two_sum([2, 7], 9) -> [0, 1]", indented signatures) keep their alignment as code.
+    const codeLike = line => /^\s{2,}\S/.test(line) || /^\s*[\w.]+(\s*=\s*[\w.]+)?\(.*\)/.test(line) || (line.includes('->') && line.includes('('));
+    for (const line of lines) {
+      if (/^\s*- /.test(line)) { flush(); list ??= out[out.push(h('ul')) - 1]; list.append(h('li', {}, line.replace(/^\s*- /, ''))); }
+      else if (list && /^\s{2,}\S/.test(line)) list.lastChild.append('\n' + line.trim());
+      else if (codeLike(line)) { list = null; if (para.length) { const c = code; code = []; flush(); code = c; } code.push(line); }
+      else { list = null; if (code.length) flush(); para.push(line); }
+    }
+    flush();
+  }
+  return out;
+}
+const rich = text => h('div', { className: 'text' }, ...text.split(/```\w*\n?/).flatMap((part, i) => i % 2 ? [codeBlock(part)] : prose(part)));
+
+// ── Python runtime: Pyodide in a worker, so an infinite loop can be killed instead of freezing the page.
+const workerSrc = `
+importScripts('${PYODIDE}pyodide.js');
+const ready = loadPyodide({ indexURL: '${PYODIDE}' }).then(py => { py.runPython(${JSON.stringify(HARNESS)}); postMessage('ready'); return py; });
+onmessage = async e => {
+  try {
+    const py = await ready;
+    if (e.data.format === undefined) {
+      if (/sqlite3/.test(e.data.code + e.data.setup)) await py.loadPackage('sqlite3');   // vendored; Pyodide ships it outside the stdlib
+      return postMessage(py.globals.get('run_tests')(e.data.code, JSON.stringify(e.data.tests), e.data.setup));
+    }
+    await py.loadPackage(${JSON.stringify(WHEELS)});
+    py.globals.set('code', e.data.format);
+    postMessage(JSON.stringify({ formatted: await py.runPythonAsync(${JSON.stringify(FORMAT)}) }));
+  } catch (err) { postMessage(JSON.stringify({ error: String(err) })); }
+};`;
+let worker, ready, settle;
+function boot() {
+  worker = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' })));
+  ready = new Promise((ok, fail) => {
+    worker.onmessage = e => e.data === 'ready' ? ok() : settle?.(JSON.parse(e.data));
+    worker.onerror = e => fail(new Error('Could not load the Python runtime. Serve this folder (python3 -m http.server) instead of opening the file. ' + (e.message || '')));
+  });
+  ready.catch(() => {});
+}
+// One call at a time: the worker has a single reply channel, so Run during a Format would steal its reply.
+let pythonQueue = Promise.resolve();
+const callPython = (message, timeoutMs) => pythonQueue = pythonQueue.then(() => callPythonNow(message, timeoutMs));
+function callPythonNow(message, timeoutMs = TIMEOUT_MS) {
+  return new Promise(async resolve => {
+    try { await ready } catch (e) { boot(); return resolve({ error: e.message }); }
+    const timer = setTimeout(() => {
+      worker.terminate(); boot();
+      settle({ error: `Timed out after ${timeoutMs / 1000}s: infinite loop or an exponential solution. Python was restarted.` });
+    }, timeoutMs);
+    settle = r => { clearTimeout(timer); settle = null; resolve(r); };
+    worker.postMessage(message);
+  });
+}
+const runPython = (code, tests, setup) => callPython({ code, tests, setup });
+boot();
+
+// ── What comes next: the next thing in the same list you have not done yet.
+function upNext([k, id]) {
+  const after = (list, done) => { const i = list.findIndex(x => x.id === id); return [...list.slice(i + 1), ...list.slice(0, i)].find(x => !done(x)); };
+  if (k === 'p') { const p = after(PROBLEMS, x => solved.has(x.id)); return p && { href: '#p/' + p.id, title: p.title, kind: 'coding problem' }; }
+  if (k === 'd') { const d = after(DESIGNS, x => designsDone.has(x.id)); return d && { href: '#d/' + d.id, title: d.title, kind: 'system design' }; }
+  if (k === 'c') { const ids = Object.keys(DECKS), i = ids.indexOf(id), next = ids[i + 1]; return next && { href: '#c/' + next, title: DECKS[next] + ' deck', kind: 'flashcards' }; }
+}
+function nextBar(here) {
+  const n = upNext(here);
+  if (!n) return h('div', { className: 'next-bar' }, h('div', {}, h('div', { className: 'label' }, 'Next'), h('strong', {}, 'Nothing left in this list. Go to bed early.')));
+  return h('a', { className: 'next-bar', href: n.href },
+    h('div', {}, h('div', { className: 'label' }, `Up next, ${n.kind}`), h('strong', {}, n.title)),
+    h('span', { className: 'btn primary' }, 'Continue'));
+}
+
+function toast(...kids) {
+  const t = h('div', { className: 'toast', role: 'status' }, ...kids);
+  $('toasts').replaceChildren(t);
+  setTimeout(() => t.classList.add('out'), 7000);
+  setTimeout(() => t.remove(), 7500);
+}
+
+// ── Top bar: the sections. A lesson replaces these with its chapters (guided.js).
+const SECTIONS = [['#', 'Home'], ['#g', 'Lessons'], ['#s/speech', 'The speech'], ['#notes', 'PDFs']];
+function renderTop() {
+  const here = location.hash || '#', [kind] = here.slice(1).split('/');
+  $('nav').replaceChildren(...SECTIONS.slice(1).map(([href, label]) =>
+    h('a', { href, className: 'pill sec' + (href === here || (href === '#g' && kind === 'g') ? ' on' : '') }, label)));
+}
+
+// ── Sidebar: the catalog
+function renderSide() {
+  const here = location.hash || '#';
+  const link = (href, label, done, extra = '', prep = false) => h('a', { href, className: `nav-link ${extra} ${href === here ? 'on' : ''}` }, h('span', {}, label), prep && h('span', { className: 'prep' }, 'PREP'), done && h('span', { className: 'tick', 'aria-label': 'done' }, '✓'));
+  const group = (name, links, n, total) => h('details', { className: 'group', open: links.some(a => a.classList.contains('on')) },
+    h('summary', {}, h('span', {}, name), h('span', { className: 'count' }, `${n}/${total}`), meter(n, total)), ...links);
+  const groups = [...new Set(PROBLEMS.map(p => p.group))];
+  // Bring your own model: Anthropic, or any OpenAI-compatible endpoint, hosted or local (llm.js).
+  const setting = (k, props) => h('input', { className: 'field', autocomplete: 'off', spellcheck: false, value: localStorage.getItem(k) || '', ...props,
+    onchange: e => { localStorage.setItem(k, e.target.value.trim()); renderSide(); } });
+  const openai = llmProvider() === 'openai';
+  const provider = h('select', { className: 'field', 'aria-label': 'Provider', onchange: e => { localStorage.setItem('provider', e.target.value); renderSide(); } },
+    h('option', { value: 'anthropic', selected: !openai }, 'Anthropic'), h('option', { value: 'openai', selected: openai }, 'OpenAI-compatible (OpenAI, OpenRouter, Ollama, LM Studio…)'));
+  const modelBox = h('div', { style: 'padding: 0 8px' }, provider,
+    openai && setting('base', { placeholder: 'https://api.openai.com/v1 · http://localhost:11434/v1', 'aria-label': 'Base URL' }),
+    setting('model', { placeholder: 'Model (default ' + LLM_DEFAULT[llmProvider()] + ')', 'aria-label': 'Model' }),
+    setting('key', { type: 'password', placeholder: openai ? 'API key (blank for a local server)' : 'sk-ant-…', 'aria-label': 'API key' }),
+    h('div', { className: 'faded', style: 'font-size:13px' }, 'For questions in a lesson and code reviews. Stays in this browser and goes only to the endpoint above.'));
+  $('side').replaceChildren(
+    h('nav', {},
+      ...SECTIONS.map(([href, label]) => link(href, label, false, 'jump')),
+      h('a', { href: '#', className: 'nav-link', onclick: e => {
+        e.preventDefault();
+        const left = PROBLEMS.filter(p => !solved.has(p.id));
+        if (left.length) location.hash = 'p/' + left[Math.floor(Math.random() * left.length)].id;
+      } }, 'Random unsolved problem'),
+      (() => {
+        const ps = PROBLEMS.filter(p => p.prep), ds = DESIGNS.filter(d => d.prep), cs = [...PREP_DECKS];
+        const deckDone = id => known(id).size === CARDS.filter(c => c[0] === id).length;
+        // Resolve 'k/id' against the three collections; unknown keys are skipped so the list can't break.
+        const one = ref => {
+          const [k, id] = ref.split('/');
+          if (k === 'd') { const d = ds.find(x => x.id === id); return d && link('#d/' + d.id, d.title, designsDone.has(d.id)); }
+          if (k === 'p') { const p = ps.find(x => x.id === id); return p && link('#p/' + p.id, p.title, solved.has(p.id)); }
+          if (k === 'c') { return DECKS[id] && link('#c/' + id, DECKS[id], deckDone(id)); }
+        };
+        const tier = name => h('div', { className: 'tier' }, name);
+        const ranked = PREP_ORDER.flatMap(([name, refs]) => {
+          const items = refs.map(one).filter(Boolean);
+          return items.length ? [tier(name), ...items] : [];
+        });
+        const listed = new Set(PREP_ORDER.flatMap(([, refs]) => refs));
+        const rest = [...ds.filter(d => !listed.has('d/' + d.id)).map(d => link('#d/' + d.id, d.title, designsDone.has(d.id))),
+                      ...ps.filter(p => !listed.has('p/' + p.id)).map(p => link('#p/' + p.id, p.title, solved.has(p.id))),
+                      ...cs.filter(id => !listed.has('c/' + id)).map(id => link('#c/' + id, DECKS[id], deckDone(id)))];
+        return group('PREP', [...ranked, ...(rest.length ? [tier('Unranked'), ...rest] : [])],
+          ps.filter(p => solved.has(p.id)).length + ds.filter(d => designsDone.has(d.id)).length + cs.filter(deckDone).length, ps.length + ds.length + cs.length);
+      })(),
+      group('Guided, out loud', GUIDED.map(g => link('#g/' + g.id, g.title, guidedLessonDone(g))), GUIDED.filter(guidedLessonDone).length, GUIDED.length),
+      group('System design', [link('#d/guide', 'How to run the 45 minutes'), ...DESIGNS.map(d => link('#d/' + d.id, d.title, designsDone.has(d.id), '', d.prep))], designsDone.size, DESIGNS.length),
+      ...groups.map(g => {
+        const ps = PROBLEMS.filter(p => p.group === g);
+        return group(g, ps.map(p => link('#p/' + p.id, p.title, solved.has(p.id), '', p.prep)), ps.filter(p => solved.has(p.id)).length, ps.length);
+      }),
+      group('Flashcards', Object.entries(DECKS).map(([id, name]) => link('#c/' + id, name, known(id).size === CARDS.filter(c => c[0] === id).length, '', PREP_DECKS.has(id))),
+        Object.keys(DECKS).reduce((n, id) => n + known(id).size, 0), CARDS.length),
+    ),
+    h('div', { className: 'side-foot' },
+      h('details', {}, h('summary', {}, llmReady() ? `Model: ${llmModel()}` : 'Model: not set up'), modelBox),
+    ),
+  );
+}
+
+// ── Router
+function route() {
+  const [kind, id] = location.hash.slice(1).split('/');
+  const problem = kind === 'p' && PROBLEMS.find(p => p.id === id);
+  const design = kind === 'd' && DESIGNS.find(d => d.id === id);
+  const guided = kind === 'g' && GUIDED.find(g => g.id === id);
+  clearInterval(window.clockTimer);
+  window.guidedStop?.();   // a lesson left behind must stop talking
+  document.body.classList.remove('drawer');
+  $('scrim').hidden = true;
+  $('player').hidden = true;
+  $('player').replaceChildren();
+  // A lesson takes the whole window; the catalog slides in over it.
+  document.body.classList.toggle('focus', !!guided);
+  document.body.classList.toggle('is-lesson', !!guided);
+  $('page').className = 'page' + (design ? ' wide' : '');
+  renderTop();
+  if (problem) renderProblem(problem);
+  else if (guided) renderGuided(guided);
+  else if (kind === 'g') renderGuidedIndex();
+  else if (design) (design.prep ? renderWorked : renderDesign)(design);
+  else if (kind === 's') renderSpeech();
+  else if (kind === 'd' && id === 'guide') renderGuide();
+  else if (kind === 'c' && DECKS[id]) renderDeck(id);
+  else if (kind === 'notes') renderNotes();
+  else { $('page').classList.add('home'); renderHome(); }
+  renderSide();
+  const title = guided ? guided.title : !kind ? '' : document.querySelector('#page h1')?.textContent;
+  document.title = (title ? title + ' · ' : '') + 'Interview prep, out loud';
+  scrollTo(0, 0);
+}
+
+// Interview pressure: a clock from when the page opened, red past the usual budget (25 min coding, 45 design).
+function startClock(minutes) {
+  const clock = h('span', { className: 'clock', title: `Interview budget: ${minutes} minutes` }, `0:00 of ${minutes}:00`), opened = Date.now();
+  window.clockTimer = setInterval(() => {
+    const s = Math.floor((Date.now() - opened) / 1000);
+    clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} of ${minutes}:00`;
+    clock.classList.toggle('over', s >= minutes * 60);
+  }, 1000);
+  return clock;
+}
+
+// ── Home: the next lesson to listen to, then everything else there is.
+function renderHome() {
+  const lesson = GUIDED.find(g => !guidedLessonDone(g)) || GUIDED[0], heard = guidedLessonDone(lesson) ? 0 : guidedHeard(lesson);
+  const cardsKnown = Object.keys(DECKS).reduce((s, id) => s + known(id).size, 0);
+  const row = (href, name, what, count) => h('a', { href }, h('b', {}, name), h('span', {}, what), h('em', {}, count));
+  $('page').replaceChildren(
+    h('section', { className: 'hero' },
+      h('div', { className: 'kicker' }, `${GUIDED.length} narrated lessons · ${PROBLEMS.length} problems · ${DESIGNS.length} designs · ${CARDS.length} flashcards`),
+      h('h1', {}, 'Interview prep, ', h('i', {}, 'out loud')),
+      h('p', {}, 'A voice walks through the questions interviewers ask, while the code it is talking about lights up. Every example is live: change it and run it. Then do it without the voice: write it, run the tests, say it.'),
+      h('div', { className: 'rowx' },
+        h('a', { className: 'big', href: '#g/' + lesson.id }, h('span', { innerHTML: guidedIcon('M7 4v16l13-8z') }), heard ? 'Continue listening' : 'Start listening'),
+        h('div', { className: 'hero-what' }, h('b', {}, lesson.title),
+          `${heard ? `chapter ${heard + 1} of ${lesson.chapters.length}` : `${lesson.chapters.length} chapters`} · about ${lesson.minutes} min`))),
+    h('h2', {}, 'Lessons'),
+    h('div', { className: 'lessons' }, ...GUIDED.map(guidedCard)),
+    h('h2', {}, 'Everything else'),
+    h('div', { className: 'card' }, h('div', { className: 'rows' },
+      row('#s/speech', 'The 15-minute speech', 'Your background, said out loud before the call', `${SPEECH.length} answers`),
+      row('#p/' + (PROBLEMS.find(p => !solved.has(p.id)) || PROBLEMS[0]).id, 'Coding problems', 'Write it, run the tests, and only then open the solution', `${solved.size}/${PROBLEMS.length}`),
+      row('#d/guide', 'System design', 'Attempt it on the clock, then step through the diagram', `${designsDone.size}/${DESIGNS.length}`),
+      row('#c/' + Object.keys(DECKS)[0], 'Flashcards', 'Answer out loud, then flip the card', `${cardsKnown}/${CARDS.length}`),
+      row('#notes', 'The PDFs', 'Patterns, BFS and DFS templates, Python internals', `${PDFS.length} files`))),
+  );
+}
+
+// ── The PDFs. Plain links: the phone's native PDF viewer handles zoom and search better than an embedded one.
+const PDFS = [['coding_patterns_worked_examples.pdf', 'Coding patterns: worked examples'], ['bfs_dfs_patterns_templates.pdf', 'BFS / DFS patterns and templates'],
+  ['python_internals_for_interviews.pdf', 'Python internals for interviews']];
+function renderNotes() {
+  $('page').replaceChildren(
+    h('div', { className: 'crumb' }, 'Reference'),
+    h('h1', {}, 'The PDFs'),
+    h('p', { className: 'lede' }, "They open in the browser's own viewer. Use Back to return here."),
+    ...PDFS.map(([file, title, size]) => h('a', { className: 'next-bar', style: 'margin-top:10px', href: 'pdfs/' + file },
+      h('div', {}, h('strong', {}, title), h('div', { className: 'label' }, file + (size ? ' · ' + size : ''))), h('span', { className: 'btn' }, 'Open'))),
+  );
+}
+
+// ── Guide
+function renderGuide() {
+  $('page').replaceChildren(
+    h('div', { className: 'crumb' }, h('a', { href: '#d/guide' }, 'System design')),
+    h('h1', {}, 'How to run the 45 minutes'),
+    rich(SD_GUIDE),
+  );
+}
+
+// ── System design: SVG diagram revealed one step at a time, so you can say the next step before seeing it.
+const KINDS = ['client', 'edge', 'service', 'worker', 'data', 'cache', 'queue', 'blob', 'external'];   // coloured by .k-<kind> in app.css
+const GX = 190, GY = 100, BW = 150, BH = 52;
+function diagram(d, onPick) {
+  const svgEl = (tag, attrs, ...kids) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    el.append(...kids);
+    return el;
+  };
+  const centre = Object.fromEntries(d.nodes.map(([id, , , c, r]) => [id, { x: c * GX + 10 + BW / 2, y: r * GY + 10 + BH / 2 }]));
+  const cols = Math.max(...d.nodes.map(n => n[3])), rows = Math.max(...d.nodes.map(n => n[4]));
+  // Headroom above the top row for labels placed over neighbouring boxes.
+  const svg = svgEl('svg', { viewBox: `0 -16 ${cols * GX + BW + 20} ${rows * GY + BH + 36}`, class: 'diagram', role: 'img', 'aria-label': d.title + ' architecture' },
+    svgEl('defs', {}, svgEl('marker', { id: 'arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' },
+      svgEl('path', { d: 'M0,0 L10,5 L0,10 z' }))));
+  const parts = [];   // [element, step]
+  for (const [from, to, label, step, both] of d.edges) {
+    const a = centre[from], b = centre[to], dx = b.x - a.x, dy = b.y - a.y;
+    const t = Math.min((BW / 2 + 3) / Math.abs(dx || 1e-9), (BH / 2 + 3) / Math.abs(dy || 1e-9));   // fraction of the way to the box border
+    const len = Math.hypot(dx, dy) * (1 - 2 * t);
+    const g = svgEl('g', { class: 'edge', style: `--len:${len.toFixed(1)}` },
+      svgEl('line', { x1: a.x + dx * t, y1: a.y + dy * t, x2: b.x - dx * t, y2: b.y - dy * t, 'marker-end': 'url(#arrow)', ...(both && { 'marker-start': 'url(#arrow)' }) }),
+      // Neighbouring boxes on one row leave a 40px gap: put that label above the boxes instead of on the line.
+      ...(label ? [svgEl('text', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + (dy === 0 && Math.abs(dx) <= GX ? -BH / 2 - 6 : 4), 'text-anchor': 'middle' }, label)] : []));
+    svg.append(g);
+    parts.push([g, step]);
+  }
+  for (const n of d.nodes) {
+    const [, label, kind, c, r, step, note] = n, x = c * GX + 10, y = r * GY + 10;
+    // Two lines when long: break at the space nearest the middle.
+    const cut = label.length > 18 ? [...label.matchAll(/ /g)].map(m => m.index).sort((p, q) => Math.abs(p - label.length / 2) - Math.abs(q - label.length / 2))[0] : undefined;
+    const lines = cut === undefined ? [label] : [label.slice(0, cut), label.slice(cut + 1)];
+    const g = svgEl('g', { class: 'node k-' + kind, tabindex: 0, role: 'button', 'aria-label': label },
+      svgEl('rect', { x, y, width: BW, height: BH, rx: 9 }),
+      ...lines.map((line, i) => svgEl('text', { x: x + BW / 2, y: y + BH / 2 + 5 + (i - (lines.length - 1) / 2) * 16, 'text-anchor': 'middle' }, line)),
+      ...(note ? [svgEl('circle', { cx: x + BW - 10, cy: y + 10, r: 3.2 })] : []));
+    const pick = () => { svg.querySelectorAll('.picked').forEach(e => e.classList.remove('picked')); g.classList.add('picked'); onPick(n); };
+    g.onclick = pick;
+    g.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), pick());
+    svg.append(g);
+    parts.push([g, step]);
+  }
+  const set = step => parts.forEach(([el, s]) => { el.style.display = s > step ? 'none' : ''; el.classList.toggle('new', s === step); });
+  return { svg, set };
+}
+
+// ── The prescreen speech: one page, read before the call.
+function renderSpeech() {
+  const sec = ([title, secs, body, cue]) => Object.assign(
+    h('details', { className: 'acc' },
+      h('summary', {}, h('span', {}, title, ' ', h('span', { className: 'hint' }, secs))),
+      h('div', { className: 'body' }, cue ? h('div', { className: 'postit' }, cue) : null, rich(body))),
+    { open: true });
+  $('page').replaceChildren(
+    h('div', { className: 'crumb' }, 'Prescreen'),
+    h('h1', {}, 'The 15-minute speech'),
+    h('div', { className: 'meta' },
+      h('span', { className: 'badge prep' }, 'SAY IT OUT LOUD'),
+      h('span', { className: 'badge' }, 'Experience, not code'),
+      h('span', { className: 'spacer' }), startClock(15)),
+    h('p', { className: 'lede' }, 'Say these in your own words, but keep the shape. Under a minute each, then stop talking.'),
+    ...SPEECH.map(sec),
+    h('div', { className: 'acc' }, h('div', { className: 'body' }, rich(SPEECH_NOTES))),
+  );
+}
+
+// ── Worked example: the PREP topics are practical problems, not system-design rounds.
+// No requirements/entities/API ceremony — a situation, a walkthrough you can follow, and the follow-ups.
+function renderWorked(d) {
+  const steps = d.steps.length;
+  let cur = 1;
+  const pick = h('div', { className: 'pick' }, 'Tap any box to see why it is there.');
+  const { svg, set } = diagram(d, n => pick.replaceChildren(h('strong', {}, n[1]), h('br'), n[6] || 'Part of the flow; nothing special about this one.'));
+  const caption = h('p', { className: 'caption' });
+  const dots = Array.from({ length: steps }, (_, i) => h('button', { 'aria-label': `Step ${i + 1}`, onclick: () => show(i + 1) }, String(i + 1)));
+  const bars = dots.slice(1).map(() => h('i'));
+  const prev = h('button', { className: 'btn' }, 'Back'), next = h('button', { className: 'btn primary' }, 'Next step'), all = h('button', { className: 'btn ghost' }, 'Show all');
+  function show(n) {
+    cur = Math.max(1, Math.min(steps, n));
+    set(cur);
+    dots.forEach((b, i) => b.className = i + 1 === cur ? 'current' : i + 1 < cur ? 'reached' : '');
+    bars.forEach((b, i) => b.className = i + 2 <= cur ? 'reached' : '');
+    caption.replaceChildren(h('strong', {}, `Step ${cur} of ${steps}. `), d.steps[cur - 1]);
+    prev.disabled = cur === 1;
+    next.disabled = cur === steps;
+  }
+  prev.onclick = () => show(cur - 1);
+  next.onclick = () => show(cur + 1);
+  all.onclick = () => show(steps);
+  show(1);
+
+  const scratch = h('textarea', { className: 'scratch', value: load('sd:' + d.id) || '', 'aria-label': 'Your answer',
+    placeholder: 'Say your answer out loud first, then sketch it here: what is actually wrong, what you would change, and what it costs. Saved in this browser.' });
+  scratch.oninput = () => save('sd:' + d.id, scratch.value);
+
+  const known = designsDone.has(d.id);
+  const mark = h('button', { className: known ? 'btn' : 'btn primary' }, known ? 'Known cold ✓' : 'I can explain this cold');
+  mark.onclick = () => {
+    designsDone.has(d.id) ? designsDone.delete(d.id) : designsDone.add(d.id);
+    saveSet('designs', designsDone);
+    if (designsDone.has(d.id)) toast(h('span', {}, `${d.title} marked as known.`));
+    route();
+  };
+  const section = (title, hint, ...body) => h('details', { className: 'acc' }, h('summary', {}, h('span', {}, title, ' ', h('span', { className: 'hint' }, hint))), h('div', { className: 'body' }, ...body));
+
+  const walk = section(d.worked ? 'The shape of it' : 'Walk through it', d.worked ? 'the same thing as boxes and arrows' : 'say the next move before you press Next',
+    h('div', { className: 'stepper' }, ...dots.flatMap((b, i) => i ? [bars[i - 1], b] : [b])),
+    caption, h('div', { className: 'row', style: 'margin-bottom:12px' }, prev, next, all),
+    h('div', { className: 'sheet' }, svg),
+    h('div', { className: 'legend' }, ...KINDS.map(k => h('span', {}, h('i', { className: 'k-' + k }), k))),
+    pick);
+  walk.ontoggle = () => walk.open && show(cur);
+
+  $('page').replaceChildren(
+    h('div', { className: 'crumb' }, h('a', { href: '#d/guide' }, 'Prep')),
+    h('h1', {}, d.title),
+    h('div', { className: 'meta' }, h('span', { className: 'badge prep' }, 'PREP'), h('span', { className: 'badge' }, d.tag), guidedLink('d/' + d.id), h('span', { className: 'spacer' }), startClock(20)),
+    h('p', { className: 'lede' }, 'A worked example. Read the situation, answer it out loud, then open the walkthrough and compare.'),
+    Object.assign(section('The situation', 'what you are handed', rich(d.reqs)), { open: true }),
+    section('What you are working with', 'the shapes involved', h('pre', {}, d.entities), h('pre', {}, d.api)),
+    scratch,
+    // A `worked` field is the real walkthrough: prose and code, open by default. The diagram is then secondary.
+    ...(d.worked ? [Object.assign(section('Worked example', 'the reasoning, step by step', rich(d.worked)), { open: true }),
+                    Object.assign(walk, { querySelector: walk.querySelector })] : [walk]),
+    ...(ANATOMY.has(d.id) ? [section('Anatomy', 'the same thing as a machine', anatomyFrame(d.id))] : []),
+    section('What they will push on', 'answer each out loud, then open it', ...d.deep.map(([q, a]) => h('details', { className: 'acc plain' }, h('summary', {}, q), h('div', { className: 'body' }, rich(a))))),
+    h('div', { className: 'row', style: 'margin-top:20px' }, mark),
+    nextBar(['d', d.id]),
+  );
+}
+
+function renderDesign(d) {
+  const steps = d.steps.length;
+  let cur = 1;
+  const pick = h('div', { className: 'pick' }, 'Tap any box to see why it is there. A dot in the corner means it has notes.');
+  const { svg, set } = diagram(d, n => pick.replaceChildren(h('strong', {}, n[1]), h('br'), n[6] || 'Nothing special about this one; it is there to complete the flow.'));
+  const caption = h('p', { className: 'caption' });
+  const dots = Array.from({ length: steps }, (_, i) => h('button', { 'aria-label': `Step ${i + 1}`, onclick: () => show(i + 1) }, String(i + 1)));
+  const bars = dots.slice(1).map(() => h('i'));
+  const prev = h('button', { className: 'btn' }, 'Back'), next = h('button', { className: 'btn primary' }, 'Next step'), all = h('button', { className: 'btn ghost' }, 'Show all');
+  function show(n) {
+    cur = Math.max(1, Math.min(steps, n));
+    set(cur);
+    dots.forEach((b, i) => b.className = i + 1 === cur ? 'current' : i + 1 < cur ? 'reached' : '');
+    bars.forEach((b, i) => b.className = i + 2 <= cur ? 'reached' : '');
+    caption.replaceChildren(h('strong', {}, `Step ${cur} of ${steps}. `), d.steps[cur - 1]);
+    prev.disabled = cur === 1;
+    next.disabled = cur === steps;
+  }
+  prev.onclick = () => show(cur - 1);
+  next.onclick = () => show(cur + 1);
+  all.onclick = () => show(steps);
+  show(1);
+  const scratch = h('textarea', { className: 'scratch', value: load('sd:' + d.id) || '', 'aria-label': 'Your attempt',
+    placeholder: 'Your attempt goes here first: requirements, entities, API, the boxes and arrows, then the deep dives. Saved in this browser.' });
+  scratch.oninput = () => save('sd:' + d.id, scratch.value);
+  const known = designsDone.has(d.id);
+  const mark = h('button', { className: known ? 'btn' : 'btn primary' }, known ? 'Known from memory ✓' : 'I can run this from memory');
+  mark.onclick = () => {
+    designsDone.has(d.id) ? designsDone.delete(d.id) : designsDone.add(d.id);
+    saveSet('designs', designsDone);
+    if (designsDone.has(d.id)) toast(h('span', {}, `${d.title} marked as known.`));
+    route();
+  };
+  const section = (n, title, hint, ...body) => h('details', { className: 'acc' }, h('summary', {}, h('span', { className: 'num' }, String(n)), h('span', {}, title, ' ', h('span', { className: 'hint' }, hint))), h('div', { className: 'body' }, ...body));
+  const hld = section(4, 'High-level design', 'say the next step before pressing Next',
+    h('div', { className: 'stepper' }, ...dots.flatMap((b, i) => i ? [bars[i - 1], b] : [b])),
+    caption, h('div', { className: 'row', style: 'margin-bottom:12px' }, prev, next, all),
+    h('div', { className: 'sheet' }, svg),
+    h('div', { className: 'legend' }, ...KINDS.map(k => h('span', {}, h('i', { className: 'k-' + k }), k))),
+    pick);
+  hld.ontoggle = () => hld.open && show(cur);   // replay the drawing when opened
+  $('page').replaceChildren(
+    h('div', { className: 'crumb' }, h('a', { href: '#d/guide' }, 'System design')),
+    h('h1', {}, d.title),
+    h('div', { className: 'meta' }, d.prep && h('span', { className: 'badge prep' }, 'PREP'), h('span', { className: 'badge' }, d.tag), h('span', { className: 'spacer' }), startClock(45)),
+    h('p', { className: 'lede' }, 'Run it as the interview: write your attempt below, out loud, with the clock. Then open the sections in order and compare.'),
+    scratch,
+    section(1, 'Requirements', 'functional, non-functional, scale', rich(d.reqs)),
+    section(2, 'Core entities', '', h('pre', {}, d.entities)),
+    section(3, d.id === 'web-crawler' ? 'Data flow' : 'API', '', h('pre', {}, d.api)),
+    hld,
+    ...(ANATOMY.has(d.id) ? [section('◆', 'Anatomy', 'the design as a machine', anatomyFrame(d.id))] : []),
+    section(5, 'Deep dives', 'answer each out loud, then open it', ...d.deep.map(([q, a]) => h('details', { className: 'acc plain' }, h('summary', {}, q), h('div', { className: 'body' }, rich(a))))),
+    h('div', { className: 'row', style: 'margin-top:20px' }, mark),
+    nextBar(['d', d.id]),
+  );
+}
+
+// ── Anatomy figures: anatomy/<id>.html, built by anatomy/<id>/build.mjs. Lazy, so a closed section costs nothing.
+const ANATOMY = new Set(['longest-substring', 'top-k-frequent', 'number-of-islands', 'trapping-rain-water', 'lru-cache', 'news-feed', 'uber', 'merge-intervals', 'rate-limiter-design', 'bitly', 'ticketmaster', 'whatsapp', 'course-schedule', 'two-sum']);
+function anatomyFrame(id) {
+  const f = h('iframe', { className: 'anatomy', src: `anatomy/${id}.html`, loading: 'lazy', title: 'Anatomy figure' });
+  f.onload = () => { try { f.style.height = f.contentDocument.documentElement.scrollHeight + 'px'; } catch {} };   // file:// blocks this; fixed height stays
+  return f;
+}
+
+// ── Problem view
+function renderProblem(p) {
+  const target = TARGETS[p.id];
+  const run = h('button', { className: 'btn primary' }, 'Run tests', h('kbd', {}, navigator.platform.includes('Mac') ? '⌘↵' : 'Ctrl ↵'));
+  const host = h('div');
+  const code = CodeMirror(host, {
+    value: load('code:' + p.id) ?? p.starter, mode: 'python', theme: 'ih',
+    lineNumbers: true, indentUnit: 4, viewportMargin: Infinity, keyMap: load('vim') === '0' ? 'default' : 'vim',
+    extraKeys: {
+      Tab: cm => cm.somethingSelected() ? cm.indentSelection('add') : cm.execCommand('insertSoftTab'),
+      'Shift-Tab': cm => cm.indentSelection('subtract'),
+      'Cmd-Enter': () => run.click(), 'Ctrl-Enter': () => run.click(),
+    },
+  });
+  code.on('change', () => save('code:' + p.id, code.getValue()));
+
+  const status = h('span', { className: 'status' });
+  const results = h('div', { className: 'results' });
+  const reviewOut = h('div');
+  const review = h('button', { className: 'btn ghost' }, 'Ask your model for a review');
+  review.onclick = async () => {
+    review.disabled = true;
+    reviewOut.replaceChildren(h('div', { className: 'review faded' }, 'Reviewing…'));
+    const ask = `Problem: ${p.title}\n${p.prompt}\n\nTarget: ${target ? target.join(' time, ') + ' space' : 'n/a'}\n\n` +
+      `My code:\n\`\`\`python\n${code.getValue()}\n\`\`\`\n\nLast test run:\n${results.innerText || '(not run yet)'}`;
+    try {
+      await streamLLM(REVIEW, [{ role: 'user', content: ask }], text => reviewOut.replaceChildren(h('div', { className: 'review' }, rich(text))));
+    } catch (e) { reviewOut.replaceChildren(h('div', { className: 'review' }, `Couldn't get a review: ${e.message}`)); }
+    review.disabled = false;
+  };
+  run.onclick = async () => {
+    run.disabled = true;
+    status.textContent = 'Running… the first run starts Python, which takes a few seconds.';
+    const r = await runPython(code.getValue(), p.tests, p.setup || '');
+    run.disabled = false;
+    status.textContent = '';
+    const tests = r.results || [];
+    const passed = tests.filter(t => t.ok).length, all = !r.error && passed === tests.length;
+    results.replaceChildren(
+      r.error ? h('div', { className: 'case fail' }, h('span', { className: 'mark' }, '✗'), h('span', {}, r.error))
+        : h('div', { className: 'summary' + (all ? '' : ' fail') }, h('span', {}, `${passed} of ${tests.length} tests pass`), meter(passed, tests.length)),
+      r.out && h('div', { className: 'case' }, h('span'), h('span', {}, 'stdout\n' + r.out.slice(0, 4000))),
+      ...tests.map(t => h('div', { className: 'case' + (t.ok ? '' : ' fail') },
+        h('span', { className: 'mark' }, t.ok ? '✓' : '✗'), h('span', {}, t.call), h('span', { className: 'ms' }, t.ms === undefined ? '' : `${t.ms} ms`),
+        !t.ok && h('span', { className: 'detail' }, t.err || `expected ${t.exp}\n     got ${t.got}`),
+        t.out && h('span', { className: 'detail' }, 'stdout\n' + t.out.slice(0, 2000)))),
+    );
+    if (all) {
+      const first = !solved.has(p.id);
+      solved.add(p.id);
+      saveSet('solved', solved);
+      renderSide();
+      const n = upNext(['p', p.id]);
+      if (first) toast(h('span', {}, h('strong', {}, 'Solved. '), n ? `Up next: ${n.title}` : 'That was the last one.'),
+        n && h('a', { className: 'btn primary', href: n.href }, 'Continue'));
+    }
+  };
+  const reset = h('button', { className: 'btn ghost' }, 'Reset');
+  reset.onclick = () => { code.setValue(p.starter); results.replaceChildren(); status.textContent = ''; };
+  const vim = h('button', { className: 'btn ghost' });
+  const showVim = () => vim.textContent = code.getOption('keyMap') === 'vim' ? 'Vim: on' : 'Vim: off';
+  vim.onclick = () => { const on = code.getOption('keyMap') !== 'vim'; code.setOption('keyMap', on ? 'vim' : 'default'); save('vim', on ? '1' : '0'); showVim(); code.focus(); };
+  showVim();
+  const format = h('button', { className: 'btn ghost' }, 'Format');
+  format.onclick = async () => {
+    format.disabled = true;
+    status.textContent = 'Formatting… the first time loads Black.';
+    const r = await callPython({ format: code.getValue() }, 60000);
+    format.disabled = false;
+    status.textContent = r.error ? "Couldn't format: " + r.error.trim().split('\n').pop() : 'Formatted';
+    if (r.formatted !== undefined && r.formatted !== code.getValue()) code.setValue(r.formatted);
+  };
+
+  // Spoilers live behind tabs, closed until you ask for them.
+  const tabs = [['Insight', () => rich(p.insight)], ['Solution', () => codeBlock(p.solution)],
+    ...(ANATOMY.has(p.id) ? [['Anatomy', () => anatomyFrame(p.id)]] : []),
+    ...(FANCY[p.id] ? [['Pythonic', () => h('div', {}, rich(FANCY[p.id][0]), codeBlock(FANCY[p.id][1]))]] : [])];
+  const panel = h('div', { className: 'tab-panel', role: 'tabpanel' }, h('p', { className: 'tab-empty' }, 'Stuck for more than five minutes? Open the insight first, the solution last.'));
+  const tabBtns = tabs.map(([name, make]) => {
+    const b = h('button', { className: 'tab', role: 'tab', 'aria-selected': 'false' }, name);
+    b.onclick = () => {
+      const open = b.getAttribute('aria-selected') !== 'true';
+      tabBtns.forEach(x => x.setAttribute('aria-selected', String(x === b && open)));
+      panel.replaceChildren(open ? make() : h('p', { className: 'tab-empty' }, 'Closed.'));
+    };
+    return b;
+  });
+
+  $('page').replaceChildren(
+    h('div', { className: 'crumb' }, p.group),
+    h('h1', {}, p.title),
+    h('div', { className: 'meta' },
+      p.prep && h('span', { className: 'badge prep' }, 'PREP'),
+      h('span', { className: 'badge' }, p.tag),
+      target && h('span', { className: 'badge' }, 'Target ', h('b', {}, target[0]), ' time, ', h('b', {}, target[1]), ' space'),
+      solved.has(p.id) && h('span', { className: 'badge ok' }, 'Solved'),
+      guidedLink('p/' + p.id),
+      h('span', { className: 'spacer' }), startClock(p.minutes || 25)),
+    rich(p.prompt),
+    h('div', { className: 'editor' },
+      h('div', { className: 'editor-bar' }, h('span', {}, 'solution.py'), h('span', { className: 'spacer' }), vim, format, reset),
+      host,
+      h('div', { className: 'editor-foot' }, run, review, status)),
+    results,
+    reviewOut,
+    h('div', { className: 'tabs', role: 'tablist' }, ...tabBtns),
+    panel,
+    nextBar(['p', p.id]),
+  );
+  code.refresh();
+}
+
+// ── Flashcards: one at a time, flip, then "Again" (back of the queue) or "Got it" (remembered).
+const known = deck => loadSet('cards:' + deck);
+function renderDeck(id) {
+  const cards = CARDS.filter(c => c[0] === id);
+  const knownSet = known(id);
+  let queue = cards.map((_, i) => i).filter(i => !knownSet.has(i));
+  const finishedBefore = !queue.length;   // only finishing it now counts, not visiting a finished deck
+  const stage = h('div');
+  const progress = h('div', { className: 'deck-head' });
+  function draw() {
+    progress.replaceChildren(h('span', {}, `${knownSet.size} of ${cards.length} known`), meter(knownSet.size, cards.length));
+    if (!queue.length) {
+      if (!finishedBefore) renderSide();
+      stage.replaceChildren(h('div', { className: 'deck-done' },
+        h('h2', { style: 'margin-top:0' }, 'Deck done'), h('p', { className: 'faded' }, `You know all ${cards.length} cards. Come back to it tomorrow to keep them.`),
+        h('div', { className: 'row', style: 'justify-content:center' }, h('button', { className: 'btn', onclick: () => { knownSet.clear(); saveSet('cards:' + id, knownSet); queue = cards.map((_, i) => i); draw(); } }, 'Start over'))));
+      return;
+    }
+    const i = queue[0], [, q, a] = cards[i];
+    const card = h('button', { className: 'flip', 'aria-label': 'Flip card' },
+      h('div', { className: 'flip-inner' },
+        h('div', { className: 'face front' }, h('span', { className: 'side-label' }, `Question, ${queue.length} left`), h('div', { className: 'q' }, rich(q)), h('span', { className: 'tap' }, 'Answer out loud, then tap or press Space to check')),
+        h('div', { className: 'face back' }, h('span', { className: 'side-label' }, 'Answer'), rich(a))));
+    const again = h('button', { className: 'btn', disabled: true }, 'Again', h('kbd', {}, '1'));
+    const got = h('button', { className: 'btn primary', disabled: true }, 'Got it', h('kbd', {}, '2'));
+    card.onclick = () => { card.classList.toggle('flipped'); again.disabled = got.disabled = false; };
+    again.onclick = () => { queue.push(queue.shift()); draw(); };
+    got.onclick = () => { knownSet.add(queue.shift()); saveSet('cards:' + id, knownSet); draw(); };
+    stage.replaceChildren(card, h('div', { className: 'deck-actions' }, again, got));
+  }
+  window.deckKeys = e => {
+    if (e.target.matches('input, textarea') || !stage.isConnected) return;
+    const card = stage.querySelector('.flip'), [again, got] = stage.querySelectorAll('.deck-actions .btn');
+    if (e.key === ' ' && card && !e.target.closest('button')) { e.preventDefault(); card.click(); }   // a focused button handles Space itself
+    if (e.key === '1' && again && !again.disabled) again.click();
+    if (e.key === '2' && got && !got.disabled) got.click();
+  };
+  draw();
+  $('page').replaceChildren(
+    h('div', { className: 'crumb' }, 'Flashcards'),
+    h('h1', {}, DECKS[id]),
+    progress,
+    stage,
+    h('details', { className: 'acc plain', style: 'margin-top:40px' }, h('summary', {}, 'See every card in this deck'),
+      h('div', { className: 'body' }, ...cards.map(([, q, a]) => h('details', { className: 'acc plain' }, h('summary', {}, q.split('\n')[0]), h('div', { className: 'body' }, rich(q.includes('\n') ? q + '\n\n' + a : a)))))),
+    nextBar(['c', id]),
+  );
+}
+addEventListener('keydown', e => window.deckKeys?.(e));
+
+// ── Command palette (⌘K / Ctrl K / "/")
+function searchIndex() {
+  return [
+    { t: 'Home', s: 'The next lesson, and everything else', href: '#' },
+    { t: 'The 15-minute speech', s: 'Prescreen: your own experience, out loud', href: '#s/speech' },
+    { t: 'The PDFs', s: 'Patterns, templates, Python internals', href: '#notes' },
+    { t: 'How to run the 45 minutes', s: 'System design guide', href: '#d/guide' },
+    { t: 'Lessons, out loud', s: 'A voice walks through runnable code', href: '#g' },
+    ...GUIDED.map(g => ({ t: g.title, s: 'Guided, out loud: ' + g.tag, href: '#g/' + g.id, done: guidedLessonDone(g) })),
+    ...DESIGNS.map(d => ({ t: d.title, s: 'System design, ' + d.tag, href: '#d/' + d.id, done: designsDone.has(d.id) })),
+    ...PROBLEMS.map(p => ({ t: p.title, s: `${p.group}, ${p.tag}`, href: '#p/' + p.id, done: solved.has(p.id) })),
+    ...Object.entries(DECKS).map(([id, n]) => ({ t: n, s: 'Flashcards', href: '#c/' + id })),
+  ];
+}
+let hits = [], sel = 0;
+function drawHits() {
+  const words = $('q').value.toLowerCase().split(/\s+/).filter(Boolean);
+  hits = searchIndex().filter(x => words.every(w => (x.t + ' ' + x.s).toLowerCase().includes(w))).slice(0, 40);
+  sel = Math.min(sel, Math.max(0, hits.length - 1));
+  $('hits').replaceChildren(...(hits.length ? hits.map((x, i) => h('li', { role: 'option', 'aria-selected': String(i === sel) },
+    h('a', { href: x.href, onclick: () => $('palette').close() }, h('span', {}, x.t), h('small', {}, x.s), x.done && h('span', { className: 'tick' }, '✓'))))
+    : [h('li', { className: 'empty' }, 'Nothing matches. Try a pattern like "heap" or "bfs".')]));
+  $('hits').children[sel]?.scrollIntoView({ block: 'nearest' });
+}
+function openPalette() { $('q').value = ''; sel = 0; drawHits(); $('palette').showModal(); $('q').focus(); }
+$('q').oninput = () => { sel = 0; drawHits(); };
+$('q').onkeydown = e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % (hits.length || 1); drawHits(); }
+  if (e.key === 'Enter' && hits[sel]) { location.hash = hits[sel].href; $('palette').close(); }
+};
+$('palette').onclick = e => e.target === $('palette') && $('palette').close();   // click on the backdrop
+addEventListener('keydown', e => {
+  if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !e.target.closest('input, textarea, .CodeMirror'))) { e.preventDefault(); openPalette(); }
+});
+$('searchTop').onclick = openPalette;
+$('menu').onclick = () => { document.body.classList.add('drawer'); $('scrim').hidden = false; };
+$('scrim').onclick = () => { document.body.classList.remove('drawer'); $('scrim').hidden = true; };
+addEventListener('keydown', e => e.key === 'Escape' && document.body.classList.contains('drawer') && $('scrim').click());
+$('searchKey').textContent = navigator.platform.includes('Mac') ? '⌘K' : 'Ctrl K';
+
+addEventListener('hashchange', route);
+route();
+</script>
+</html>

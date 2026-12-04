@@ -1,0 +1,20 @@
+[project]
+name = "interview-helper"
+version = "0.1.0"
+description = "Learn interview prep from your own agent: narrated runnable lessons, a practice catalog and a Socratic tutor skill."
+readme = "README.md"
+license = "MIT"
+authors = [
+    { name = "nullwiz" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "ipython>=9.17.1",
+]
+
+[project.scripts]
+interview-helper = "interview_helper:main"
+
+[build-system]
+requires = ["uv_build>=0.12.5,<0.13.0"]
+build-backend = "uv_build"
