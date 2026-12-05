@@ -573,10 +573,10 @@ GET  /jobs/{id}/executions?status=`,
       [`Cron?`, `Store the cron expression on the Job; when an execution completes (or is enqueued), compute the next fire time and insert the next Execution row.`],
     ],
   },
-  // ───────────────────────── PREP: designs asked for by name
+  // ───────────────────────── Practical topics: worked examples, not design rounds
   {
-    id: 'sql-joins', prep: true, title: 'SQL joins: the four traps', tag: 'LEFT vs INNER, ON vs WHERE, fan-out, NULL semantics',
-    reqs: `You are asked to talk through joins out loud. No editor. Reported as a round of its own: SQL and hash tables on the recruiter call, then LEFT OUTER JOIN again with the head of engineering.
+    id: 'sql-joins', practical: true, title: 'SQL joins: the four traps', tag: 'LEFT vs INNER, ON vs WHERE, fan-out, NULL semantics',
+    reqs: `You are asked to talk through joins out loud. No editor. It comes up on recruiter calls and again in later rounds, often as "explain a LEFT OUTER JOIN".
 
 What they are actually testing
 - Do you know what a LEFT JOIN *guarantees*, not just what it does.
@@ -640,7 +640,7 @@ ORDER BY u.id, t.created_at DESC NULLS LAST;`,
   },
 
   {
-    id: 'tx-api', prep: true, title: 'Transactions API: hydrate with users', tag: 'JSON contract, N+1, LEFT JOIN across services',
+    id: 'tx-api', practical: true, title: 'Transactions API: hydrate with users', tag: 'JSON contract, N+1, LEFT JOIN across services',
     worked: `Step 1. The version you must not write
 
 The naive hydrate is one query for the page, then one call per row.
@@ -781,7 +781,7 @@ prefixed string ids; "expand" so clients opt in to the join; "user": null, not a
     ],
   },
   {
-    id: 'pg-consistency', prep: true, title: 'Payments ledger on Postgres: consistency', tag: 'Isolation, idempotency, replication, outbox',
+    id: 'pg-consistency', practical: true, title: 'Payments ledger on Postgres: consistency', tag: 'Isolation, idempotency, replication, outbox',
     reqs: `Functional
 - Transfer money between two accounts.
 - Read an account's balance and its history.
@@ -867,7 +867,7 @@ Say which: most payment systems pick the saga plus reconciliation.`],
     ],
   },
   {
-    id: 'search-api', prep: true, title: 'Improve search for a web app', tag: 'REST contract → Postgres FTS → Elasticsearch',
+    id: 'search-api', practical: true, title: 'Improve search for a web app', tag: 'REST contract → Postgres FTS → Elasticsearch',
     reqs: `Functional
 - Users search their records (customers, invoices, transactions) by free text, with filters (type, status, date and amount ranges), sort and facet counts.
 - Type-ahead suggestions as they type.
@@ -960,7 +960,7 @@ In Elasticsearch, route by tenant_id. A huge tenant can get its own index. Permi
     ],
   },
   {
-    id: 'accounting-reports', prep: true, title: 'Slow custom reports (accounting)', tag: 'Diagnose, pre-aggregate, async jobs, OLAP',
+    id: 'accounting-reports', practical: true, title: 'Slow custom reports (accounting)', tag: 'Diagnose, pre-aggregate, async jobs, OLAP',
     reqs: `Functional
 - Users define custom reports over their ledger: group by account, month, entity or tag; filter by period and dimensions; measures like sum, count and balance.
 - View results in the app; export to CSV/XLSX.
@@ -1050,7 +1050,7 @@ spec:
     ],
   },
   {
-    id: 'react-context', prep: true, title: 'React Context and performance', tag: 'Why every consumer re-renders, and the fixes',
+    id: 'react-context', practical: true, title: 'React Context and performance', tag: 'Why every consumer re-renders, and the fixes',
     reqs: `Scenario
 - A dashboard keeps everything in one AppContext: { user, theme, filters, searchQuery, setters }.
 - Typing in the search box makes the whole app lag. The profiler shows the header, sidebar and a 2,000-row table re-rendering on every keystroke.

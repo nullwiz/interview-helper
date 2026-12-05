@@ -102,19 +102,6 @@ const SPEECH_NOTES = `Before the call
 - Every sentence starts with what you did. If a sentence starts with "we", rewrite it on the spot.
 - Keep three facts about yourself in reach: years of experience, the thing you are proudest of, a number.`;
 
-const PREP_DECKS = new Set(['sql', 'react']);   // decks for the topics on the PREP list
-// PREP: a focused track for one loop (SQL and APIs, Postgres consistency, hash tables), ranked by how often it comes up.
-const PREP_ORDER = [
-  ['Asked by name', ['d/tx-api', 'd/pg-consistency', 'd/sql-joins']],
-  ['Named topics', ['p/q-hash-collision', 'p/q-detect-collision', 'p/hydrate-tx', 'p/sql-left-join',
-    'p/sql-on-vs-where', 'p/sql-totals', 'p/sql-anti-join', 'p/sql-latest-per-user', 'p/tx-store', 'c/sql']],
-  ['Domain designs', ['d/accounting-reports', 'd/search-api']],
-  ['Warm-up', ['p/q-fizzbuzz', 'p/q-reverse-words', 'p/q-first-unique', 'p/q-anagram', 'p/q-contains-duplicate',
-    'p/q-flatten', 'p/q-most-common-word', 'p/q-merge-sorted', 'p/q-second-largest', 'p/q-move-zeroes',
-    'p/q-rle', 'p/q-is-prime', 'p/q-chunk', 'p/q-dedupe', 'p/q-roman', 'p/q-stock', 'p/q-common-prefix',
-    'p/q-flatten-dict', 'p/q-group-by', 'p/q-matrix-transpose']],
-  ['Only if backend is covered', ['d/react-context', 'c/react']],
-];
 // Everything is vendored so the page works offline (serve the folder; a blob worker can't load file:// URLs).
 const PYODIDE = new URL('vendor/pyodide/', location.href).href;   // Pyodide 0.26.4 core = Python 3.12
 const WHEELS = ['black-24.10.0', 'click-8.5.0', 'mypy_extensions-1.1.0', 'packaging-26.3', 'pathspec-0.12.1', 'platformdirs-4.13.3']
@@ -176,7 +163,11 @@ const rich = text => h('div', { className: 'text' }, ...text.split(/```\w*\n?/).
 // ── Python runtime: Pyodide in a worker, so an infinite loop can be killed instead of freezing the page.
 const workerSrc = `
 importScripts('${PYODIDE}pyodide.js');
-const ready = loadPyodide({ indexURL: '${PYODIDE}' }).then(py => { py.runPython(${JSON.stringify(HARNESS)}); postMessage('ready'); return py; });
+// Pyodide never rejects when its .wasm fails to download or compile: it only warns. Turn that warning into an error.
+const warn = console.warn;
+console.warn = (...a) => { warn(...a); if (/wasm instantiation failed/i.test(a.join(' '))) postMessage(JSON.stringify({ bootError: 'the WebAssembly file did not load' })); };
+const ready = loadPyodide({ indexURL: '${PYODIDE}' }).then(py => { py.runPython(${JSON.stringify(HARNESS)}); postMessage('ready'); return py; },
+  e => { postMessage(JSON.stringify({ bootError: String(e) })); throw e; });
 onmessage = async e => {
   try {
     const py = await ready;
@@ -189,21 +180,52 @@ onmessage = async e => {
     postMessage(JSON.stringify({ formatted: await py.runPythonAsync(${JSON.stringify(FORMAT)}) }));
   } catch (err) { postMessage(JSON.stringify({ error: String(err) })); }
 };`;
-let worker, ready, settle;
+// It starts on the first page that has code (about 14 MB, cached by the browser after that), not on every page.
+let worker, ready, settle, pyState = 'off';
 function boot() {
+  setPy('loading');
   worker = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' })));
+  const me = worker;   // a worker that was replaced must not change what the chip says
   ready = new Promise((ok, fail) => {
-    worker.onmessage = e => e.data === 'ready' ? ok() : settle?.(JSON.parse(e.data));
-    worker.onerror = e => fail(new Error('Could not load the Python runtime. Serve this folder (python3 -m http.server) instead of opening the file. ' + (e.message || '')));
+    const failed = why => { if (worker !== me) return; me.terminate(); worker = null; setPy('error'); fail(new Error('Could not load Python. ' + (location.protocol === 'file:'
+      ? 'Serve this folder (./run) instead of opening the file.' : 'Check the connection and run again.') + (why ? ' (' + why + ')' : ''))); };
+    worker.onmessage = e => {
+      if (e.data === 'ready') return worker === me && setPy('ready'), ok();
+      const msg = JSON.parse(e.data);
+      msg.bootError ? failed(msg.bootError) : settle?.(msg);
+    };
+    worker.onerror = e => failed(e.message);
+    setTimeout(() => pyState === 'loading' && failed('it took more than two minutes'), 120000);   // a hang we did not foresee
   });
   ready.catch(() => {});
+}
+const startPython = () => { if (!worker) boot(); };
+// The Python chip next to every Run button: shows that the interpreter is there and whether it is ready.
+const PY_TEXT = { off: 'Python 3.12 · in your browser', loading: 'Python 3.12 · loading…', ready: 'Python 3.12 · ready', error: "Python didn't load · press Run to retry" };
+const pyChips = new Set();
+const drawChip = el => { el.dataset.state = pyState; el.textContent = PY_TEXT[pyState]; };
+function setPy(state) {
+  pyState = state;
+  for (const el of pyChips) {
+    if (el.isConnected) el.dataset.seen = '1';
+    else if (el.dataset.seen) { pyChips.delete(el); continue; }   // its page is gone
+    drawChip(el);
+  }
+}
+function pyChip() {
+  const el = h('span', { className: 'py-chip', title: 'Real CPython (Pyodide), compiled to WebAssembly and running in this tab. Your code never leaves the browser.' });
+  pyChips.add(el);
+  drawChip(el);
+  startPython();
+  return el;
 }
 // One call at a time: the worker has a single reply channel, so Run during a Format would steal its reply.
 let pythonQueue = Promise.resolve();
 const callPython = (message, timeoutMs) => pythonQueue = pythonQueue.then(() => callPythonNow(message, timeoutMs));
 function callPythonNow(message, timeoutMs = TIMEOUT_MS) {
   return new Promise(async resolve => {
-    try { await ready } catch (e) { boot(); return resolve({ error: e.message }); }
+    startPython();
+    try { await ready } catch (e) { return resolve({ error: e.message }); }   // the next run starts it again
     const timer = setTimeout(() => {
       worker.terminate(); boot();
       settle({ error: `Timed out after ${timeoutMs / 1000}s: infinite loop or an exponential solution. Python was restarted.` });
@@ -213,7 +235,6 @@ function callPythonNow(message, timeoutMs = TIMEOUT_MS) {
   });
 }
 const runPython = (code, tests, setup) => callPython({ code, tests, setup });
-boot();
 
 // ── What comes next: the next thing in the same list you have not done yet.
 function upNext([k, id]) {
@@ -224,7 +245,7 @@ function upNext([k, id]) {
 }
 function nextBar(here) {
   const n = upNext(here);
-  if (!n) return h('div', { className: 'next-bar' }, h('div', {}, h('div', { className: 'label' }, 'Next'), h('strong', {}, 'Nothing left in this list. Go to bed early.')));
+  if (!n) return h('div', { className: 'next-bar' }, h('div', {}, h('div', { className: 'label' }, 'Next'), h('strong', {}, 'You have done everything in this list.')));
   return h('a', { className: 'next-bar', href: n.href },
     h('div', {}, h('div', { className: 'label' }, `Up next, ${n.kind}`), h('strong', {}, n.title)),
     h('span', { className: 'btn primary' }, 'Continue'));
@@ -270,6 +291,34 @@ function toast(...kids) {
   setTimeout(() => t.remove(), 7500);
 }
 
+// ── Progress lives in this browser's local storage, one copy per address (localhost:8777 and the website keep
+// separate copies). Back it up to a file to move it between them or keep it safe. The API key is never written out.
+const SHARED = ['provider', 'base', 'model', 'lang'];
+function backupProgress() {
+  const data = {};
+  for (const k of Object.keys(localStorage)) if (k.startsWith('grind:') || SHARED.includes(k)) data[k] = localStorage.getItem(k);
+  const a = h('a', { download: `interview-prep-progress-${new Date().toISOString().slice(0, 10)}.json`,
+    href: URL.createObjectURL(new Blob([JSON.stringify({ app: 'interview-helper', saved: new Date().toISOString(), data }, null, 1)], { type: 'application/json' })) });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast(h('span', {}, h('strong', {}, 'Progress saved to a file. '), 'Restore it here or on any other copy of the app.'));
+}
+function restoreProgress() {
+  const pick = h('input', { type: 'file', accept: '.json,application/json' });
+  pick.onchange = async () => {
+    try {
+      const { app, data } = JSON.parse(await pick.files[0].text());
+      if (app !== 'interview-helper' || typeof data !== 'object') throw new Error('not a progress file from this app');
+      const keys = Object.keys(data).filter(k => k.startsWith('grind:') || SHARED.includes(k));
+      if (!confirm(`Replace the progress in this browser with the ${keys.length} saved entries in this file?`)) return;
+      for (const k of Object.keys(localStorage)) if (k.startsWith('grind:')) localStorage.removeItem(k);
+      for (const k of keys) localStorage.setItem(k, String(data[k]));
+      location.reload();
+    } catch (e) { toast(h('span', {}, h('strong', {}, "Couldn't restore. "), e.message)); }
+  };
+  pick.click();
+}
+
 // ── Top bar: the sections. A lesson replaces these with its chapters (guided.js).
 const SECTIONS = [['#', 'Home'], ['#g', 'Lessons'], ['#s/speech', 'The speech'], ['#notes', 'PDFs']];
 function renderTop() {
@@ -281,7 +330,7 @@ function renderTop() {
 // ── Sidebar: the catalog
 function renderSide() {
   const here = location.hash || '#';
-  const link = (href, label, done, extra = '', prep = false) => h('a', { href, className: `nav-link ${extra} ${href === here ? 'on' : ''}` }, h('span', {}, label), prep && h('span', { className: 'prep' }, 'PREP'), done && h('span', { className: 'tick', 'aria-label': 'done' }, '✓'));
+  const link = (href, label, done, extra = '') => h('a', { href, className: `nav-link ${extra} ${href === here ? 'on' : ''}` }, h('span', {}, label), done && h('span', { className: 'tick', 'aria-label': 'done' }, '✓'));
   const group = (name, links, n, total) => h('details', { className: 'group', open: links.some(a => a.classList.contains('on')) },
     h('summary', {}, h('span', {}, name), h('span', { className: 'count' }, `${n}/${total}`), meter(n, total)), ...links);
   const groups = [...new Set(PROBLEMS.map(p => p.group))];
@@ -293,39 +342,20 @@ function renderSide() {
         const left = PROBLEMS.filter(p => !solved.has(p.id));
         if (left.length) location.hash = 'p/' + left[Math.floor(Math.random() * left.length)].id;
       } }, 'Random unsolved problem'),
-      (() => {
-        const ps = PROBLEMS.filter(p => p.prep), ds = DESIGNS.filter(d => d.prep), cs = [...PREP_DECKS];
-        const deckDone = id => known(id).size === CARDS.filter(c => c[0] === id).length;
-        // Resolve 'k/id' against the three collections; unknown keys are skipped so the list can't break.
-        const one = ref => {
-          const [k, id] = ref.split('/');
-          if (k === 'd') { const d = ds.find(x => x.id === id); return d && link('#d/' + d.id, d.title, designsDone.has(d.id)); }
-          if (k === 'p') { const p = ps.find(x => x.id === id); return p && link('#p/' + p.id, p.title, solved.has(p.id)); }
-          if (k === 'c') { return DECKS[id] && link('#c/' + id, DECKS[id], deckDone(id)); }
-        };
-        const tier = name => h('div', { className: 'tier' }, name);
-        const ranked = PREP_ORDER.flatMap(([name, refs]) => {
-          const items = refs.map(one).filter(Boolean);
-          return items.length ? [tier(name), ...items] : [];
-        });
-        const listed = new Set(PREP_ORDER.flatMap(([, refs]) => refs));
-        const rest = [...ds.filter(d => !listed.has('d/' + d.id)).map(d => link('#d/' + d.id, d.title, designsDone.has(d.id))),
-                      ...ps.filter(p => !listed.has('p/' + p.id)).map(p => link('#p/' + p.id, p.title, solved.has(p.id))),
-                      ...cs.filter(id => !listed.has('c/' + id)).map(id => link('#c/' + id, DECKS[id], deckDone(id)))];
-        return group('PREP', [...ranked, ...(rest.length ? [tier('Unranked'), ...rest] : [])],
-          ps.filter(p => solved.has(p.id)).length + ds.filter(d => designsDone.has(d.id)).length + cs.filter(deckDone).length, ps.length + ds.length + cs.length);
-      })(),
       group('Guided, out loud', GUIDED.map(g => link('#g/' + g.id, g.title, guidedLessonDone(g))), GUIDED.filter(guidedLessonDone).length, GUIDED.length),
-      group('System design', [link('#d/guide', 'How to run the 45 minutes'), ...DESIGNS.map(d => link('#d/' + d.id, d.title, designsDone.has(d.id), '', d.prep))], designsDone.size, DESIGNS.length),
+      group('System design', [link('#d/guide', 'How to run the 45 minutes'), ...DESIGNS.map(d => link('#d/' + d.id, d.title, designsDone.has(d.id)))], designsDone.size, DESIGNS.length),
       ...groups.map(g => {
         const ps = PROBLEMS.filter(p => p.group === g);
-        return group(g, ps.map(p => link('#p/' + p.id, p.title, solved.has(p.id), '', p.prep)), ps.filter(p => solved.has(p.id)).length, ps.length);
+        return group(g, ps.map(p => link('#p/' + p.id, p.title, solved.has(p.id))), ps.filter(p => solved.has(p.id)).length, ps.length);
       }),
-      group('Flashcards', Object.entries(DECKS).map(([id, name]) => link('#c/' + id, name, known(id).size === CARDS.filter(c => c[0] === id).length, '', PREP_DECKS.has(id))),
+      group('Flashcards', Object.entries(DECKS).map(([id, name]) => link('#c/' + id, name, known(id).size === CARDS.filter(c => c[0] === id).length)),
         Object.keys(DECKS).reduce((n, id) => n + known(id).size, 0), CARDS.length),
     ),
     h('div', { className: 'side-foot' },
       h('button', { className: 'ghost-link', style: 'padding:6px 8px', onclick: openModel }, llmReady() ? `Model: ${llmModel()}` : 'Model: not set up'),
+      h('div', { className: 'faded', style: 'padding:6px 8px' }, 'Progress: ',
+        h('button', { className: 'ghost-link', onclick: backupProgress }, 'back up'), ' · ',
+        h('button', { className: 'ghost-link', onclick: restoreProgress }, 'restore')),
     ),
   );
 }
@@ -350,7 +380,7 @@ function route() {
   if (problem) renderProblem(problem);
   else if (guided) renderGuided(guided);
   else if (kind === 'g') renderGuidedIndex();
-  else if (design) (design.prep ? renderWorked : renderDesign)(design);
+  else if (design) (design.practical ? renderWorked : renderDesign)(design);
   else if (kind === 's') renderSpeech();
   else if (kind === 'd' && id === 'guide') renderGuide();
   else if (kind === 'c' && DECKS[id]) renderDeck(id);
@@ -396,6 +426,9 @@ function renderHome() {
       row('#d/guide', 'System design', 'Attempt it on the clock, then step through the diagram', `${designsDone.size}/${DESIGNS.length}`),
       row('#c/' + Object.keys(DECKS)[0], 'Flashcards', 'Answer out loud, then flip the card', `${cardsKnown}/${CARDS.length}`),
       row('#notes', 'The PDFs', 'Patterns, BFS and DFS templates, Python internals', `${PDFS.length} files`))),
+    h('p', { className: 'faded', style: 'margin-top:18px;font-size:14px' }, 'Your progress is kept in this browser only. ',
+      h('button', { className: 'ghost-link', onclick: backupProgress }, 'Back it up to a file'), ' or ',
+      h('button', { className: 'ghost-link', onclick: restoreProgress }, 'restore one'), '.'),
   );
 }
 
@@ -488,7 +521,7 @@ function renderSpeech() {
   );
 }
 
-// ── Worked example: the PREP topics are practical problems, not system-design rounds.
+// ── Worked example: a practical problem (`practical: true` in design-data.js), not a system-design round.
 // No requirements/entities/API ceremony — a situation, a walkthrough you can follow, and the follow-ups.
 function renderWorked(d) {
   const steps = d.steps.length;
@@ -536,9 +569,9 @@ function renderWorked(d) {
   walk.ontoggle = () => walk.open && show(cur);
 
   $('page').replaceChildren(
-    h('div', { className: 'crumb' }, h('a', { href: '#d/guide' }, 'Prep')),
+    h('div', { className: 'crumb' }, h('a', { href: '#d/guide' }, 'System design')),
     h('h1', {}, d.title),
-    h('div', { className: 'meta' }, h('span', { className: 'badge prep' }, 'PREP'), h('span', { className: 'badge' }, d.tag), guidedLink('d/' + d.id), h('span', { className: 'spacer' }), startClock(20)),
+    h('div', { className: 'meta' }, h('span', { className: 'badge' }, 'Worked example'), h('span', { className: 'badge' }, d.tag), guidedLink('d/' + d.id), h('span', { className: 'spacer' }), startClock(20)),
     h('p', { className: 'lede' }, 'A worked example. Read the situation, answer it out loud, then open the walkthrough and compare.'),
     Object.assign(section('The situation', 'what you are handed', rich(d.reqs)), { open: true }),
     section('What you are working with', 'the shapes involved', h('pre', {}, d.entities), h('pre', {}, d.api)),
@@ -597,7 +630,7 @@ function renderDesign(d) {
   $('page').replaceChildren(
     h('div', { className: 'crumb' }, h('a', { href: '#d/guide' }, 'System design')),
     h('h1', {}, d.title),
-    h('div', { className: 'meta' }, d.prep && h('span', { className: 'badge prep' }, 'PREP'), h('span', { className: 'badge' }, d.tag), h('span', { className: 'spacer' }), startClock(45)),
+    h('div', { className: 'meta' }, h('span', { className: 'badge' }, d.tag), h('span', { className: 'spacer' }), startClock(45)),
     h('p', { className: 'lede' }, 'Run it as the interview: write your attempt below, out loud, with the clock. Then open the sections in order and compare.'),
     scratch,
     section(1, 'Requirements', 'functional, non-functional, scale', rich(d.reqs)),
@@ -663,7 +696,7 @@ function renderProblem(p) {
     results.replaceChildren(
       r.error ? h('div', { className: 'case fail' }, h('span', { className: 'mark' }, '✗'), h('span', {}, r.error))
         : h('div', { className: 'summary' + (all ? '' : ' fail') }, h('span', {}, `${passed} of ${tests.length} tests pass`), meter(passed, tests.length)),
-      r.out && h('div', { className: 'case' }, h('span'), h('span', {}, 'stdout\n' + r.out.slice(0, 4000))),
+      r.out ? h('div', { className: 'case' }, h('span'), h('span', {}, 'stdout\n' + r.out.slice(0, 4000))) : '',
       ...tests.map(t => h('div', { className: 'case' + (t.ok ? '' : ' fail') },
         h('span', { className: 'mark' }, t.ok ? '✓' : '✗'), h('span', {}, t.call), h('span', { className: 'ms' }, t.ms === undefined ? '' : `${t.ms} ms`),
         !t.ok && h('span', { className: 'detail' }, t.err || `expected ${t.exp}\n     got ${t.got}`),
@@ -714,7 +747,6 @@ function renderProblem(p) {
     h('div', { className: 'crumb' }, p.group),
     h('h1', {}, p.title),
     h('div', { className: 'meta' },
-      p.prep && h('span', { className: 'badge prep' }, 'PREP'),
       h('span', { className: 'badge' }, p.tag),
       target && h('span', { className: 'badge' }, 'Target ', h('b', {}, target[0]), ' time, ', h('b', {}, target[1]), ' space'),
       solved.has(p.id) && h('span', { className: 'badge ok' }, 'Solved'),
@@ -724,7 +756,7 @@ function renderProblem(p) {
     h('div', { className: 'editor' },
       h('div', { className: 'editor-bar' }, h('span', {}, 'solution.py'), h('span', { className: 'spacer' }), vim, format, reset),
       host,
-      h('div', { className: 'editor-foot' }, run, review, status)),
+      h('div', { className: 'editor-foot' }, run, review, status, pyChip())),
     results,
     reviewOut,
     h('div', { className: 'tabs', role: 'tablist' }, ...tabBtns),
@@ -828,5 +860,7 @@ $('searchKey').textContent = navigator.platform.includes('Mac') ? '⌘K' : 'Ctrl
 
 addEventListener('hashchange', route);
 route();
+// Keep Python and the other vendored files across visits and deploys (sw.js).
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </html>

@@ -1,12 +1,15 @@
 # Python-generated files
 __pycache__/
 *.py[oc]
-build/
-dist/
-wheels/
+/build/
+/dist/
+/wheels/
 *.egg-info
 
 # Virtual environments
 .venv
 
 .DS_Store
+
+# Screenshots taken while building the anatomy figures
+anatomy/*/shots/

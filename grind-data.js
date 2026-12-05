@@ -216,7 +216,7 @@ const ANY_ORDER_NESTED = 'lambda r: sorted(sorted(x) for x in r)';
 const PROBLEMS = [
   // ───────────────────────── Prescreen: 5-minute Python warm-ups (the clock reads 5:00)
   {
-    id: 'q-fizzbuzz', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'FizzBuzz', tag: 'modulo, order of checks',
+    id: 'q-fizzbuzz', group: 'Prescreen (5 min)', minutes: 5, title: 'FizzBuzz', tag: 'modulo, order of checks',
     prompt: `Return a list of strings for 1..n: "Fizz" for multiples of 3, "Buzz" for multiples of 5, "FizzBuzz" for both, else the number.
 
 fizzbuzz(5) -> ["1", "2", "Fizz", "4", "Buzz"]`,
@@ -235,7 +235,7 @@ def fizzbuzz(n):
     ],
   },
   {
-    id: 'q-reverse-words', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Reverse Words in a String', tag: 'split, reverse, join',
+    id: 'q-reverse-words', group: 'Prescreen (5 min)', minutes: 5, title: 'Reverse Words in a String', tag: 'split, reverse, join',
     prompt: `Reverse the order of words. Words are separated by one or more spaces; the result has single spaces and no leading or trailing ones.
 
 reverse_words("  the sky   is blue ") -> "blue is sky the"`,
@@ -254,7 +254,7 @@ def reverse_words(s):
     ],
   },
   {
-    id: 'q-first-unique', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'First Unique Character', tag: 'Counter, then a second pass',
+    id: 'q-first-unique', group: 'Prescreen (5 min)', minutes: 5, title: 'First Unique Character', tag: 'Counter, then a second pass',
     prompt: `Return the index of the first character that appears exactly once in s, or -1.
 
 first_unique("leetcode") -> 0
@@ -279,7 +279,7 @@ def first_unique(s):
     ],
   },
   {
-    id: 'q-anagram', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Valid Anagram', tag: 'compare counts',
+    id: 'q-anagram', group: 'Prescreen (5 min)', minutes: 5, title: 'Valid Anagram', tag: 'compare counts',
     prompt: `Return True if t is a rearrangement of s.
 
 is_anagram("anagram", "nagaram") -> True
@@ -302,7 +302,7 @@ def is_anagram(s, t):
     ],
   },
   {
-    id: 'q-contains-duplicate', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Contains Duplicate', tag: 'set size',
+    id: 'q-contains-duplicate', group: 'Prescreen (5 min)', minutes: 5, title: 'Contains Duplicate', tag: 'set size',
     prompt: `Return True if any value appears at least twice in nums.
 
 has_duplicate([1, 2, 3, 1]) -> True
@@ -327,7 +327,7 @@ def has_duplicate(nums):
     ],
   },
   {
-    id: 'q-flatten', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Flatten a Nested List', tag: 'recursion on isinstance',
+    id: 'q-flatten', group: 'Prescreen (5 min)', minutes: 5, title: 'Flatten a Nested List', tag: 'recursion on isinstance',
     prompt: `Flatten arbitrarily nested lists into one flat list, keeping order.
 
 flatten([1, [2, [3, 4]], [], 5]) -> [1, 2, 3, 4, 5]`,
@@ -352,7 +352,7 @@ def flatten(xs):
     ],
   },
   {
-    id: 'q-most-common-word', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Most Common Word', tag: 'normalise, then Counter',
+    id: 'q-most-common-word', group: 'Prescreen (5 min)', minutes: 5, title: 'Most Common Word', tag: 'normalise, then Counter',
     prompt: `Return the most frequent word in text, ignoring case and punctuation. Ties go to the word that appears first.
 
 most_common_word("Bob hit a ball, the hit BALL flew far.") -> "hit"`,
@@ -374,7 +374,7 @@ def most_common_word(text):
     ],
   },
   {
-    id: 'q-merge-sorted', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Merge Two Sorted Lists', tag: 'two indices, append the rest',
+    id: 'q-merge-sorted', group: 'Prescreen (5 min)', minutes: 5, title: 'Merge Two Sorted Lists', tag: 'two indices, append the rest',
     prompt: `Merge two sorted lists into one sorted list without calling sort.
 
 merge_sorted([1, 3, 5], [2, 4, 6, 8]) -> [1, 2, 3, 4, 5, 6, 8]`,
@@ -400,7 +400,7 @@ def merge_sorted(a, b):
     ],
   },
   {
-    id: 'q-second-largest', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Second Largest Distinct', tag: 'one pass, two variables',
+    id: 'q-second-largest', group: 'Prescreen (5 min)', minutes: 5, title: 'Second Largest Distinct', tag: 'one pass, two variables',
     prompt: `Return the second largest distinct value in nums, or None if there isn't one.
 
 second_largest([3, 1, 4, 4, 2]) -> 3
@@ -428,7 +428,7 @@ def second_largest(nums):
     ],
   },
   {
-    id: 'q-move-zeroes', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Move Zeroes', tag: 'write pointer, in place',
+    id: 'q-move-zeroes', group: 'Prescreen (5 min)', minutes: 5, title: 'Move Zeroes', tag: 'write pointer, in place',
     prompt: `Move every 0 in nums to the end in place, keeping the order of the other values. Return nums.
 
 move_zeroes([0, 1, 0, 3, 12]) -> [1, 3, 12, 0, 0]`,
@@ -452,7 +452,7 @@ def move_zeroes(nums):
     ],
   },
   {
-    id: 'q-rle', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Run-Length Encoding', tag: 'groupby, or count runs',
+    id: 'q-rle', group: 'Prescreen (5 min)', minutes: 5, title: 'Run-Length Encoding', tag: 'groupby, or count runs',
     prompt: `Compress runs of the same character as char + count.
 
 rle("aaabccdddd") -> "a3b1c2d4"
@@ -475,7 +475,7 @@ def rle(s):
     ],
   },
   {
-    id: 'q-is-prime', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Is Prime', tag: 'trial division to sqrt(n)',
+    id: 'q-is-prime', group: 'Prescreen (5 min)', minutes: 5, title: 'Is Prime', tag: 'trial division to sqrt(n)',
     prompt: `Return True if n is prime.
 
 is_prime(2) -> True
@@ -505,7 +505,7 @@ def is_prime(n):
     ],
   },
   {
-    id: 'q-chunk', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Chunk a List', tag: 'slice with a step',
+    id: 'q-chunk', group: 'Prescreen (5 min)', minutes: 5, title: 'Chunk a List', tag: 'slice with a step',
     prompt: `Split xs into consecutive chunks of size k; the last chunk may be shorter.
 
 chunk([1, 2, 3, 4, 5], 2) -> [[1, 2], [3, 4], [5]]`,
@@ -524,7 +524,7 @@ def chunk(xs, k):
     ],
   },
   {
-    id: 'q-dedupe', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Remove Duplicates, Keep Order', tag: 'dict.fromkeys',
+    id: 'q-dedupe', group: 'Prescreen (5 min)', minutes: 5, title: 'Remove Duplicates, Keep Order', tag: 'dict.fromkeys',
     prompt: `Return xs without repeats, keeping the first occurrence of each value in order.
 
 dedupe([3, 1, 3, 2, 1]) -> [3, 1, 2]`,
@@ -543,7 +543,7 @@ def dedupe(xs):
     ],
   },
   {
-    id: 'q-roman', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Roman to Integer', tag: 'subtract when smaller precedes larger',
+    id: 'q-roman', group: 'Prescreen (5 min)', minutes: 5, title: 'Roman to Integer', tag: 'subtract when smaller precedes larger',
     prompt: `Convert a Roman numeral to an integer.
 
 roman_to_int("III") -> 3
@@ -571,7 +571,7 @@ def roman_to_int(s):
     ],
   },
   {
-    id: 'q-stock', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Best Time to Buy and Sell Stock', tag: 'running minimum',
+    id: 'q-stock', group: 'Prescreen (5 min)', minutes: 5, title: 'Best Time to Buy and Sell Stock', tag: 'running minimum',
     prompt: `prices[i] is the price on day i. Buy once and sell once later; return the best profit, or 0.
 
 max_profit([7, 1, 5, 3, 6, 4]) -> 5
@@ -596,7 +596,7 @@ def max_profit(prices):
     ],
   },
   {
-    id: 'q-common-prefix', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Longest Common Prefix', tag: 'zip the strings column by column',
+    id: 'q-common-prefix', group: 'Prescreen (5 min)', minutes: 5, title: 'Longest Common Prefix', tag: 'zip the strings column by column',
     prompt: `Return the longest prefix shared by every string in words.
 
 common_prefix(["flower", "flow", "flight"]) -> "fl"
@@ -622,7 +622,7 @@ def common_prefix(words):
     ],
   },
   {
-    id: 'q-flatten-dict', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Flatten a Nested Dict', tag: 'recursion with a key prefix',
+    id: 'q-flatten-dict', group: 'Prescreen (5 min)', minutes: 5, title: 'Flatten a Nested Dict', tag: 'recursion with a key prefix',
     prompt: `Flatten nested dicts into one dict whose keys are joined with dots.
 
 flatten_dict({"a": 1, "b": {"c": 2, "d": {"e": 3}}}) -> {"a": 1, "b.c": 2, "b.d.e": 3}`,
@@ -648,7 +648,7 @@ def flatten_dict(d, prefix=""):
     ],
   },
   {
-    id: 'q-group-by', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Group Records by Key', tag: 'defaultdict(list)',
+    id: 'q-group-by', group: 'Prescreen (5 min)', minutes: 5, title: 'Group Records by Key', tag: 'defaultdict(list)',
     prompt: `Given a list of dicts, group them by the value of key, keeping input order inside each group.
 
 group_by([{"team": "a", "n": 1}, {"team": "b", "n": 2}, {"team": "a", "n": 3}], "team")
@@ -672,7 +672,7 @@ def group_by(records, key):
     ],
   },
   {
-    id: 'q-matrix-transpose', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Transpose a Matrix', tag: 'zip(*rows)',
+    id: 'q-matrix-transpose', group: 'Prescreen (5 min)', minutes: 5, title: 'Transpose a Matrix', tag: 'zip(*rows)',
     prompt: `Return the transpose of a rectangular matrix (rows become columns).
 
 transpose([[1, 2, 3], [4, 5, 6]]) -> [[1, 4], [2, 5], [3, 6]]`,
@@ -691,7 +691,7 @@ def transpose(m):
     ],
   },
   {
-    id: 'q-hash-collision', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Force a Hash Collision', tag: '__hash__ vs __eq__',
+    id: 'q-hash-collision', group: 'Prescreen (5 min)', minutes: 5, title: 'Force a Hash Collision', tag: '__hash__ vs __eq__',
     prompt: `Return two keys a and b that are not equal but have the same hash, so both still live in one dict as separate entries.
 
 a, b = collide()
@@ -725,7 +725,7 @@ def check(pair):
     ],
   },
   {
-    id: 'q-detect-collision', group: 'Prescreen (5 min)', minutes: 5, prep: true, title: 'Detect Hash Collisions', tag: 'bucket by hash, then split by ==',
+    id: 'q-detect-collision', group: 'Prescreen (5 min)', minutes: 5, title: 'Detect Hash Collisions', tag: 'bucket by hash, then split by ==',
     prompt: `Given a list of hashable keys, return every group of keys that share a hash but are not equal. Each group lists its distinct keys in first-seen order, and groups come in first-seen order. Equal keys (1, 1.0, True) are one key, not a collision.
 
 find_collisions([-1, -2, 3, 3]) -> [[-1, -2]]     # hash(-1) == hash(-2) in CPython
@@ -3674,7 +3674,7 @@ def rob(nums):
 
   // ───────────────────────── SQL and APIs: hydrate transactions with users (SQL runs on in-memory SQLite)
   {
-    id: 'hydrate-tx', group: 'SQL and APIs', prep: true, title: 'Hydrate Transactions with Users', tag: 'hash join in Python = LEFT JOIN',
+    id: 'hydrate-tx', group: 'SQL and APIs', title: 'Hydrate Transactions with Users', tag: 'hash join in Python = LEFT JOIN',
     prompt: `transactions and users are lists of dicts (as two API calls or two tables would give you). Return a new list of transactions, same order, each with a "user" key holding {"name", "email"} of its user, or None when the user doesn't exist. Don't mutate the inputs.
 
 TX    = [{"id": 10, "user_id": 1, "amount": 25.0}, {"id": 13, "user_id": 9, "amount": 99.0}]
@@ -3718,7 +3718,7 @@ def untouched():
     ],
   },
   {
-    id: 'sql-left-join', group: 'SQL and APIs', prep: true, title: 'SQL: Hydrate with LEFT JOIN', tag: 'keep every left row, NULLs on the right',
+    id: 'sql-left-join', group: 'SQL and APIs', title: 'SQL: Hydrate with LEFT JOIN', tag: 'keep every left row, NULLs on the right',
     prompt: `Tables (SQLite, already loaded):
 users(id, name, email)                                    -- 1 Ana, 2 Ben, 3 Cy
 transactions(id, user_id, amount, status, created_at)     -- user 9 doesn't exist; one row has user_id NULL
@@ -3767,7 +3767,7 @@ def run(q):
     ],
   },
   {
-    id: 'sql-anti-join', group: 'SQL and APIs', prep: true, title: 'SQL: Users With No Transactions', tag: 'LEFT JOIN … WHERE right.id IS NULL',
+    id: 'sql-anti-join', group: 'SQL and APIs', title: 'SQL: Users With No Transactions', tag: 'LEFT JOIN … WHERE right.id IS NULL',
     prompt: `Same tables. Set QUERY to return (id, name) of every user who has no transactions, ordered by id.
 
 run(QUERY) -> [(3, 'Cy')]
@@ -3810,7 +3810,7 @@ def run(q):
     ],
   },
   {
-    id: 'sql-totals', group: 'SQL and APIs', prep: true, title: 'SQL: Totals Per User, Zeros Included', tag: 'COUNT(t.id), COALESCE(SUM, 0)',
+    id: 'sql-totals', group: 'SQL and APIs', title: 'SQL: Totals Per User, Zeros Included', tag: 'COUNT(t.id), COALESCE(SUM, 0)',
     prompt: `Same tables. Set QUERY to return (id, name, tx_count, total) for every user, including users with no transactions (count 0, total 0), ordered by id.
 
 run(QUERY) -> [(1, 'Ana', 2, 40.5), (2, 'Ben', 2, 50.0), (3, 'Cy', 0, 0)]`,
@@ -3852,7 +3852,7 @@ def run(q):
     ],
   },
   {
-    id: 'sql-on-vs-where', group: 'SQL and APIs', prep: true, title: 'SQL: Filter in ON, Not WHERE', tag: 'a WHERE on the right table makes it an INNER JOIN',
+    id: 'sql-on-vs-where', group: 'SQL and APIs', title: 'SQL: Filter in ON, Not WHERE', tag: 'a WHERE on the right table makes it an INNER JOIN',
     prompt: `Same tables. Set QUERY to return (id, name, completed_total) for every user: the sum of their 'completed' transactions only, 0 if none, ordered by id. Ben has only pending and failed transactions; he must still appear with 0.
 
 run(QUERY) -> [(1, 'Ana', 40.5), (2, 'Ben', 0), (3, 'Cy', 0)]`,
@@ -3894,7 +3894,7 @@ def run(q):
     ],
   },
   {
-    id: 'sql-latest-per-user', group: 'SQL and APIs', prep: true, title: 'SQL: Latest Transaction Per User', tag: 'ROW_NUMBER() window, then LEFT JOIN rn = 1',
+    id: 'sql-latest-per-user', group: 'SQL and APIs', title: 'SQL: Latest Transaction Per User', tag: 'ROW_NUMBER() window, then LEFT JOIN rn = 1',
     prompt: `Same tables. Set QUERY to return (user_id, name, tx_id, amount) with each user's most recent transaction by created_at, or NULLs if they have none, ordered by user id.
 
 run(QUERY) -> [(1, 'Ana', 12, 15.5), (2, 'Ben', 14, 10.0), (3, 'Cy', None, None)]`,
@@ -3937,7 +3937,7 @@ def run(q):
     ],
   },
   {
-    id: 'tx-store', group: 'SQL and APIs', prep: true, title: 'Design: Transaction Store with Cursor Pages', tag: 'dict by id + sorted list per user',
+    id: 'tx-store', group: 'SQL and APIs', title: 'Design: Transaction Store with Cursor Pages', tag: 'dict by id + sorted list per user',
     prompt: `Design the in-memory store behind a tiny transactions API:
 
 add_user(user_id, name)
@@ -4808,7 +4808,7 @@ The unifying idea: the log is the truth, and tables are materialised views of it
 6. Bottlenecks and failure modes: hot keys, single points of failure, retries with idempotency, back-pressure.
 7. Trade-offs you made and what you'd monitor.`],
 
-  // ───────────────────────── SQL and Postgres (PREP)
+  // ───────────────────────── SQL and Postgres
   ['sql', 'What does a LEFT OUTER JOIN return?',
     `Every row of the left table, at least once. Matching right rows are joined on; a left row with no match gets NULLs for every right column. More rows than the left table only if a left row matches several right rows.`],
   ['sql', 'Hydrate transactions with users: LEFT or INNER, and what goes on the left?',
@@ -4840,7 +4840,7 @@ The unifying idea: the log is the truth, and tables are materialised views of it
   ['sql', 'Why is ILIKE \'%x%\' slow and what fixes it?',
     `A leading wildcard can't use a B-tree, so it's a sequential scan. pg_trgm GIN index for substring/fuzzy; tsvector + GIN for full-text words with ranking. EXPLAIN ANALYZE should show a Bitmap Index Scan.`],
 
-  // ───────────────────────── React Context and performance (PREP)
+  // ───────────────────────── React Context and performance
   ['react', 'When does a useContext consumer re-render?',
     `When the nearest Provider's value changes by Object.is: every consumer of that context, whatever field it reads. No selectors. Plus the normal case of its parent re-rendering.`],
   ['react', 'Why does value={{ a, b }} hurt?',

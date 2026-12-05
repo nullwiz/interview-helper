@@ -72,7 +72,8 @@ The skill is adapted from Jane Street's
 
 Serves the folder on http://localhost:8777/ and opens it. It needs only Python 3 and installs
 nothing. `uv run interview-helper` does the same, and `./run --help` lists the options (port,
-host, no browser).
+host, no browser). If the app is already running, `./run` opens it instead of starting another
+copy on a different port.
 
 | In the app | What it is | Where it lives |
 |---|---|---|
@@ -83,8 +84,29 @@ host, no browser).
 | The speech | A template for the 15-minute prescreen. Fill it in with your own story. | `index.html` (`SPEECH`) |
 | PDFs | Pattern templates and Python internals to read. | `pdfs/` |
 
-Everything runs in the browser. Python is Pyodide, vendored in `vendor/`, so the page works
-offline.
+### Python in the page
+
+The code runs in your browser, not on a server, which is why it also works on GitHub Pages. The
+interpreter is [Pyodide](https://pyodide.org): CPython 3.12 compiled to WebAssembly, vendored in
+`vendor/pyodide/`. It runs in a background worker, so an infinite loop is stopped after 10 seconds
+instead of freezing the tab. Your code never leaves the browser.
+
+It loads only on pages with code: about 14 MB the first time. A small service worker (`sw.js`)
+keeps it in the browser after that, so later visits start straight away. The chip next to every
+**Run** button says whether Python is loading, ready, or failed to load. **Format** runs Black,
+from the wheels in `vendor/wheels/`.
+
+### Your progress
+
+Solved problems, your code, lesson progress, notes, flashcards and settings are saved in your
+browser's local storage. Nothing is sent anywhere. Two things to know:
+
+- Each address keeps its own copy: `localhost:8777` and the website do not share progress.
+- Clearing the browser's site data deletes it.
+
+To keep it safe or move it, use **Back it up to a file** at the bottom of the home page (also at
+the bottom of the menu), then **restore** it on the other copy. The file never contains your API
+key.
 
 ### Voice, on or off
 
@@ -98,7 +120,8 @@ step through the sentences and the code still lights up. The setting is remember
 ### Optional: your own model in the page
 
 Asking questions in a lesson and getting a code review on a problem call a model straight
-from the browser. Pick it in the menu, under **Model** at the bottom:
+from the browser. Pick it with the **Model** button in the top bar (on a phone, at the bottom of
+the menu):
 
 - **Anthropic**: paste your API key. The model defaults to `claude-opus-5-5`; type any other
   Claude model id to change it.
@@ -135,6 +158,8 @@ Pull requests are welcome, especially new problems, designs, lessons and flashca
   This renders only the chapters whose text changed (Kokoro, on the CPU; the model is
   downloaded once, about 350 MB). Until you do, the page reads that chapter with the browser's
   own voice rather than playing audio that no longer matches the text.
+- **Changing anything under `vendor/`**: bump `VERSION` in `sw.js`, or returning visitors keep
+  the old copy.
 - **Before opening a PR**, run:
 
       node verify.mjs

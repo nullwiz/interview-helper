@@ -17,6 +17,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import urllib.request
 import webbrowser
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -33,18 +34,24 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             super().log_message(format, *args)
 
 
-def free_port(host: str, wanted: int) -> int:
-    """The wanted port, or the next one nobody is listening on."""
-    for port in range(wanted, wanted + 20):
-        with socket.socket() as s:
-            # So a restart right after Ctrl C gets the same port back; a port someone is listening on still fails.
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            try:
-                s.bind((host, port))
-                return port
-            except OSError:
-                continue
-    sys.exit(f"No free port between {wanted} and {wanted + 19}. Pass --port.")
+def port_free(host: str, port: int) -> bool:
+    with socket.socket() as s:
+        # So a restart right after Ctrl C gets the same port back; a port someone is listening on still fails.
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind((host, port))
+            return True
+        except OSError:
+            return False
+
+
+def already_serving(url: str) -> bool:
+    """Is this app already running there (another ./run, say)?"""
+    try:
+        with urllib.request.urlopen(url, timeout=2) as r:
+            return b"Interview prep, out loud" in r.read(4096)
+    except OSError:
+        return False
 
 
 def open_browser(url: str) -> None:
@@ -65,13 +72,21 @@ def main() -> None:
     if not (ROOT / "index.html").exists():
         sys.exit(f"Can't find index.html in {ROOT}. Run this from a checkout of the repository.")
 
-    port = free_port(opt.host, opt.port)
+    # Always the same port: the browser keeps your progress per address, so a different port would look like a
+    # fresh start. If the port is taken by this app, open that; if by something else, say so instead of moving.
+    port = opt.port
     url = f"http://{'localhost' if opt.host in ('127.0.0.1', '0.0.0.0') else opt.host}:{port}/"
+    if not port_free(opt.host, port):
+        if already_serving(url):
+            print(f"Already running at {url}, opening it.", flush=True)
+            if not opt.no_open:
+                open_browser(url)
+            return
+        sys.exit(f"Port {port} is in use by another program. Stop it, or pass --port N "
+                 f"(your progress is kept per address, so a new port starts with none; use Back up / Restore to move it).")
     http.server.ThreadingHTTPServer.allow_reuse_address = True
     server = http.server.ThreadingHTTPServer((opt.host, port), functools.partial(Handler, directory=str(ROOT)))
     print(f"Interview prep, out loud: {url}   (Ctrl C stops it)", flush=True)
-    if port != opt.port:
-        print(f"Port {opt.port} was taken, so this is on {port}.", flush=True)
     if not opt.no_open:
         open_browser(url)
     try:

@@ -57,7 +57,9 @@ function renderGuided(g) {
   const recorded = (typeof GUIDED_AUDIO !== 'undefined' && GUIDED_AUDIO[g.id]) || {};
   const synth = window.speechSynthesis;
   const st = { ch: Math.min(+(load('gat:' + g.id) || 0), g.chapters.length - 1), s: 0, playing: false, paused: false, token: 0, speed: +(load('gspeed') || 1) };
-  const edits = {};            // chapter -> code as edited, for this visit
+  // Your edits to a chapter's example are kept in this browser, as long as the lesson's own code has not changed since.
+  const editKey = i => 'gcode:' + g.id + ':' + i;
+  const edited = i => { try { const e = JSON.parse(load(editKey(i))); return e?.from === g.chapters[i].code ? e.code : undefined; } catch { return undefined; } };
   let cm = null, lit = [], sayEls = [], cardEls = [], out = null, outBox = null, status = null, runSeq = 0, raf = 0, rec = null, askSeq = 0;
   let mute = false;            // the browser turned out to have no voice of its own
   let interrupted = false;     // a question stopped the lesson mid-chapter, so offer the way back
@@ -438,7 +440,7 @@ ${background}`;
       const host = h('div', { className: 'g-cm' });
       const runBtn = h('button', { className: 'btn primary g-run', onclick: () => run() }, h('span', { innerHTML: guidedIcon('M7 4v16l13-8z', 12) }), 'Run', h('kbd', {}, navigator.platform.includes('Mac') ? '⌘↵' : 'Ctrl ↵'));
       cm = CodeMirror(host, {
-        value: edits[i] ?? c.code, mode: 'python', theme: 'ih', lineNumbers: true, indentUnit: 4, viewportMargin: Infinity,
+        value: edited(i) ?? c.code, mode: 'python', theme: 'ih', lineNumbers: true, indentUnit: 4, viewportMargin: Infinity,
         lineWrapping: true,     // half of a line is worse than a wrapped one
         keyMap: load('vim') === '0' ? 'default' : 'vim',
         extraKeys: {
@@ -446,16 +448,16 @@ ${background}`;
           'Shift-Tab': e => e.indentSelection('subtract'), 'Cmd-Enter': () => run(), 'Ctrl-Enter': () => run(),
         },
       });
-      cm.on('change', () => { edits[i] = cm.getValue(); light(); });
+      cm.on('change', () => { const v = cm.getValue(); v === c.code ? localStorage.removeItem('grind:' + editKey(i)) : save(editKey(i), JSON.stringify({ from: c.code, code: v })); light(); });
       out = h('pre', { className: 'g-outp' });
       status = h('span', { className: 'g-status' });
-      outBox = h('div', { className: 'g-out' }, h('div', { className: 'g-out-h' }, 'Output', status), out);
+      outBox = h('div', { className: 'g-out' }, h('div', { className: 'g-out-h' }, 'Output', status, pyChip()), out);
       // The tables and helpers a lesson's code runs on are one click away, in place of the editor.
       const setup = g.prelude && h('div', { className: 'g-setup', hidden: true }, h('p', {}, 'This runs before every example in the lesson. Read-only.'), codeBlock(g.prelude));
       const setupBtn = g.prelude && h('button', { className: 'btn g-setup-btn', onclick: () => { setup.hidden = !setup.hidden; host.hidden = !setup.hidden; setupBtn.textContent = setup.hidden ? 'Tables and helpers' : 'Back to the example'; if (setup.hidden) cm.refresh(); } }, 'Tables and helpers');
       work.replaceChildren(...[
         h('div', { className: 'g-file' }, h('div', { className: 'name' }, 'example.py ', h('span', {}, '· edit me')), setupBtn,
-          h('button', { className: 'btn g-reset', onclick: () => { delete edits[i]; cm.setValue(c.code); run(); } }, 'Reset'), runBtn),
+          h('button', { className: 'btn g-reset', onclick: () => { cm.setValue(c.code); run(); } }, 'Reset'), runBtn),
         host, setup, outBox].filter(Boolean));
       cm.refresh();
       run();
