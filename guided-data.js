@@ -8,8 +8,8 @@
 // containing those snippets light up (for a cards chapter, hl is the card's key).
 // `prelude` is Python that runs before every chapter of the lesson (tables, helpers); the page shows it folded.
 // `blurb` is the paragraph on the lesson's start screen.
-// `for` ties a lesson to an existing design ('d/id') or problem ('p/id'): that page links here, and its text
-// is given to Claude as background when you ask a question. `practice` lists what to do next.
+// `for` ties a lesson to a problem ('p/id'): that page links here, and its text
+// is given to the model as background when you ask a question. `practice` lists what to do next.
 //
 // The voice is pre-rendered: after editing any `say`, run tools/narrate.py (see its header) to rebuild
 // audio/guided and guided-audio.js. Until then the page falls back to the browser's own voice for that chapter.
@@ -80,7 +80,7 @@ class UsersAPI:
 const GUIDED = [
   // ───────────────────────────────────────────────────────────── the existing worked example, out loud
   {
-    id: 'tx-api', for: 'd/tx-api', group: 'Asked by name', minutes: 7,
+    id: 'tx-api', group: 'SQL and APIs', minutes: 7,
     title: 'Hydrate transactions with users',
     tag: 'N+1, LEFT JOIN, cursor, app-side hash join',
     blurb: "The question you were told to expect: return a page of transactions with each one's user attached. Six small runnable steps, from the version that makes one call per row to the one you can defend: a LEFT JOIN, the right index, a cursor, and what to do when users live in another service.",
@@ -266,7 +266,7 @@ for api in (UsersAPI(), UsersAPI(down=True)):
 
   // ───────────────────────────────────────────────────────────── the talk-it-through round
   {
-    id: 'sql-joins', for: 'd/sql-joins', group: 'Asked by name', minutes: 7,
+    id: 'sql-joins', group: 'SQL and APIs', minutes: 7,
     title: 'SQL joins: the four traps',
     tag: 'LEFT vs INNER, ON vs WHERE, fan-out, NULL',
     blurb: "Four ways a join quietly returns the wrong rows, each one run against the same small tables so you can watch it happen: the row an INNER JOIN drops, a WHERE that undoes a LEFT JOIN, a SUM that doubles, and NULL inside NOT IN. Then the two patterns you will be asked to write on the spot.",
@@ -440,7 +440,7 @@ for t in transactions:                               # probe: one lookup per row
 
   // ───────────────────────────────────────────────────────────── the recruiter-call topic
   {
-    id: 'hash-tables', for: 'p/q-hash-collision', group: 'Named topics', minutes: 6,
+    id: 'hash-tables', for: 'p/q-hash-collision', group: 'Data structures', minutes: 6,
     title: 'Hash tables and collisions',
     tag: 'hash first, then ==',
     blurb: "Build a hash table small enough to read, force two keys into the same bucket, and watch what that costs. Then the two rules every key has to follow, and how to say all of it in a five-minute prescreen.",

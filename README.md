@@ -17,7 +17,8 @@ This repository is free and MIT-licensed. It has two parts:
 - **A Socratic tutor skill** for your agent: it finds your level, asks one question at a
   time, and never gives the answer before you have earned it.
 - **A static app** with narrated, runnable lessons and a practice catalog: 124 problems with
-  tests that run in the page, 17 system designs and flashcard decks. Voice is optional.
+  tests, 86 of them in eight languages (Python, JavaScript, TypeScript, Go, Java, C++, Rust,
+  Ruby), and flashcard decks. Voice is optional.
 
 No account, no server, no subscription.
 
@@ -32,10 +33,10 @@ from `.claude/skills/` (Claude Code) and `.agents/skills/` (agents that read the
 
     > tutor me on sliding window problems
     > drill me on SQL joins until I stop getting LEFT vs INNER wrong
-    > mock interview me: design a rate limiter, 45 minutes
+    > mock interview me in Go: LRU cache, 25 minutes
 
-Inside this repository the tutor uses the app's material: real problems with tests, the
-designs and the flashcards. It holds back the reference solutions until you have your own
+Inside this repository the tutor uses the app's material: real problems with tests, in the
+language you interview in, and the flashcards. It holds back the reference solutions until you have your own
 passing attempt.
 
 **Everywhere else**, copy `skills/socratic-tutor/` into your agent's skills folder, for
@@ -78,15 +79,35 @@ copy on a different port.
 | In the app | What it is | Where it lives |
 |---|---|---|
 | Lessons | A recorded voice walks through runnable code, and the lines it is talking about light up. Stop at any point to ask a question, by voice or typed. | `guided-data.js`, `guided.js`, `audio/guided/` |
-| Problems | 124 coding problems with tests that run in the page, target complexities and a clock. | `grind-data.js` |
-| System design | 17 designs, each a diagram you reveal step by step, plus a guide to running the 45 minutes. | `design-data.js` |
-| Flashcards | Decks on system design, patterns, Python, DDIA concepts, SQL and React. Answer out loud, then flip. | `design-data.js` |
+| Problems | 124 coding problems with tests, target complexities and a clock. Pick your language in the editor. | `grind-data.js`, `specs.js` |
+| Flashcards | Decks on patterns, Python, SQL and React. Answer out loud, then flip. | `grind-data.js` |
 | The speech | A template for the 15-minute prescreen. Fill it in with your own story. | `index.html` (`SPEECH`) |
-| PDFs | Pattern templates and Python internals to read. | `pdfs/` |
+| PDFs | Coding pattern and BFS/DFS templates to read. | `pdfs/` |
+
+The lessons are narrated over Python code; the problems are not tied to one language.
+
+### Languages
+
+| Language | Where it runs |
+|---|---|
+| Python | In the page (also on the website). Every problem. |
+| JavaScript | In the page (also on the website). |
+| TypeScript, Go, Java, C++, Rust, Ruby | On your machine, with `./run` and the toolchain installed (Deno or Node 22.6+, Go, a JDK 11+, g++ or clang++, rustc, Ruby). |
+
+86 of the 124 problems run in every language. The other 38 are Python-only because their
+tests are Python itself (SQL through `sqlite3`, Python internals, custom checkers); the page
+says so, and dims them in the menu when you pick another language.
+
+How it works: the Python tests are converted once into language-neutral ones in `specs.js`
+(arguments in, expected answer out, parameter types declared), and each expected answer is
+computed by running the Python reference solution. `langs.js` turns a problem into a starter
+and a test driver for each language. On your machine, `./run` compiles and runs it with the
+commands in `runners.json`. It only accepts requests from the page it serves, and is off when
+you serve to the network with `--host 0.0.0.0`.
 
 ### Python in the page
 
-The code runs in your browser, not on a server, which is why it also works on GitHub Pages. The
+Python code runs in your browser, not on a server, which is why it also works on GitHub Pages. The
 interpreter is [Pyodide](https://pyodide.org): CPython 3.12 compiled to WebAssembly, vendored in
 `vendor/pyodide/`. It runs in a background worker, so an infinite loop is stopped after 10 seconds
 instead of freezing the tab. Your code never leaves the browser.
@@ -146,10 +167,16 @@ publishes it to GitHub Pages, with the whole app under `/app/`.
 
 ## Contributing
 
-Pull requests are welcome, especially new problems, designs, lessons and flashcards.
+Pull requests are welcome, especially new problems, languages, solutions, lessons and
+flashcards.
 
-- **Problems, designs and flashcards** are data in `grind-data.js` and `design-data.js`.
-  Copy an existing entry.
+- **Problems and flashcards** are data in `grind-data.js`. Copy an existing entry, then run
+  `python3 tools/specs.py` to make the problem available in every language.
+- **A solution in your language**: add `solutions/<language>/<problem-id>.<ext>`, for example
+  `solutions/go/three-sum.go`. The page shows it in the Solution tab, and `node verify.mjs`
+  runs it against the tests. A few problems have them in every language, to copy from.
+- **A new language**: one entry in `langs.js` (its starter, its test driver, its type names) and
+  its commands in `runners.json`. The comment at the top of `langs.js` explains the contract.
 - **Lessons** are data in `guided-data.js`; the format is described at the top of that file.
   After editing any narration, re-record it:
 
@@ -164,12 +191,13 @@ Pull requests are welcome, especially new problems, designs, lessons and flashca
 
       node verify.mjs
 
-  It runs every problem's reference solution against its tests, checks every design
-  diagram, runs every lesson example and checks that every highlight points at a line that
-  exists.
+  It runs every problem's reference solution against its tests, runs every lesson example,
+  checks that every highlight points at a line that exists, checks the language-neutral tests
+  against the Python reference, and runs every file in `solutions/` with the toolchains you
+  have.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Vendored code keeps its own license: Pyodide, CodeMirror and the fonts in
-`vendor/`, the `anatomy` skill in `.agents/skills/anatomy/`, and the tutor skill's upstream
-notice in `skills/socratic-tutor/LICENSE.janestreet.md`.
+MIT, see [LICENSE](LICENSE). Vendored code keeps its own license: Pyodide, Black, CodeMirror and the
+fonts in `vendor/`, and the tutor skill's upstream notice in
+`skills/socratic-tutor/LICENSE.janestreet.md`.

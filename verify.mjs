@@ -1,12 +1,15 @@
 // Runs every reference solution in grind-data.js against its own tests with the local python3,
 // using the same harness the browser runs in Pyodide. Also runs every guided chapter's example and
 // checks its highlight anchors and recordings. Usage: node verify.mjs
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-const src = ['grind-data.js', 'design-data.js', 'guided-data.js', 'guided-audio.js'].map(f => readFileSync(new URL('./' + f, import.meta.url), 'utf8')).join(';\n');
-const { HARNESS, PROBLEMS, CARDS, TARGETS, FANCY, DESIGNS, GUIDED, GUIDED_AUDIO, guidedHash } =
-  new Function(src + '; return { HARNESS, PROBLEMS, CARDS, TARGETS, FANCY, DESIGNS, GUIDED, GUIDED_AUDIO, guidedHash };')();
+const src = ['grind-data.js', 'guided-data.js', 'guided-audio.js'].map(f => readFileSync(new URL('./' + f, import.meta.url), 'utf8')).join(';\n');
+const { HARNESS, PROBLEMS, CARDS, TARGETS, GUIDED, GUIDED_AUDIO, guidedHash } =
+  new Function(src + '; return { HARNESS, PROBLEMS, CARDS, TARGETS, GUIDED, GUIDED_AUDIO, guidedHash };')();
 
 const driver = `
 import sys
@@ -20,12 +23,6 @@ for p in problems:
     if "error" in r or fails:
         bad += 1
         print("FAIL", p["id"], r.get("error") or fails)
-    if p.get("fancy"):
-        r = json.loads(run_tests(p["fancy"], tests, setup))
-        fails = [t for t in r.get("results", []) if not t["ok"]]
-        if "error" in r or fails:
-            bad += 1
-            print("FAIL", p["id"], "(fancy)", r.get("error") or fails)
     s = json.loads(run_tests(p["starter"], tests, setup))
     if "error" not in s and all(t["ok"] for t in s["results"]):
         bad += 1
@@ -37,35 +34,11 @@ sys.exit(bad > 0)
 const ids = PROBLEMS.map(p => p.id);
 console.assert(new Set(ids).size === ids.length, 'duplicate problem ids');
 const untargeted = PROBLEMS.filter(p => p.group !== 'Python internals' && !TARGETS[p.id]).map(p => p.id);
-const stale = [...Object.keys(TARGETS), ...Object.keys(FANCY)].filter(id => !ids.includes(id));
+const stale = Object.keys(TARGETS).filter(id => !ids.includes(id));
 if (untargeted.length || stale.length) { console.log('FAIL targets', { untargeted, stale }); process.exit(1); }
 console.assert(CARDS.every(c => c.length === 3), 'malformed card');
 
-// Designs: every arrow joins boxes visible at its step, steps have captions, and no arrow runs through a third box.
-const bad = [];
-for (const d of DESIGNS) {
-  const node = Object.fromEntries(d.nodes.map(n => [n[0], n]));
-  if (Object.keys(node).length !== d.nodes.length) bad.push(`${d.id}: duplicate node id`);
-  const cells = d.nodes.map(n => n[3] + ',' + n[4]);
-  if (new Set(cells).size !== cells.length) bad.push(`${d.id}: two boxes in one cell`);
-  const maxStep = Math.max(...d.nodes.map(n => n[5]), ...d.edges.map(e => e[3]));
-  if (maxStep !== d.steps.length) bad.push(`${d.id}: ${maxStep} steps drawn, ${d.steps.length} captions`);
-  for (const [a, b, , step] of d.edges) {
-    if (!node[a] || !node[b]) { bad.push(`${d.id}: edge ${a}->${b} names a missing node`); continue; }
-    if (step < Math.max(node[a][5], node[b][5])) bad.push(`${d.id}: edge ${a}->${b} shows before its boxes`);
-    // Sample the segment in grid units; a box covers ±0.4 cols and ±0.28 rows around its cell (150x52 boxes on a 190x100 grid).
-    for (const n of d.nodes) {
-      if (n[0] === a || n[0] === b) continue;
-      for (let t = 0.05; t < 0.95; t += 0.01) {
-        const x = node[a][3] + (node[b][3] - node[a][3]) * t, y = node[a][4] + (node[b][4] - node[a][4]) * t;
-        if (Math.abs(x - n[3]) < 0.4 && Math.abs(y - n[4]) < 0.28) { bad.push(`${d.id}: edge ${a}->${b} crosses box ${n[0]}`); break; }
-      }
-    }
-  }
-}
-const known = { p: new Set(ids), d: new Set(['guide', ...DESIGNS.map(d => d.id)]), c: new Set(CARDS.map(c => c[0])) };
-if (bad.length) { console.log('FAIL designs\n' + bad.join('\n')); process.exit(1); }
-console.log(`${DESIGNS.length} designs check out`);
+const known = { p: new Set(ids), c: new Set(CARDS.map(c => c[0])) };
 
 // Guided lessons: every highlight points at a real line (or card), every link target exists, every example runs.
 const gbad = [], unrecorded = [], examples = [];
@@ -104,8 +77,55 @@ console.log(`${GUIDED.length} guided lessons: ${examples.length} examples run, e
 // Not a failure: the page reads these with the browser's voice until they are re-recorded.
 if (unrecorded.length) console.log(`  ${unrecorded.length} chapter(s) have no current recording (uv run tools/narrate.py): ${unrecorded.slice(0, 4).join(', ')}${unrecorded.length > 4 ? ', …' : ''}`);
 
-// The fancy solutions use pairwise and bisect(key=), so they need Python 3.10+: PYTHON=python3.12 node verify.mjs
-const input = JSON.stringify(PROBLEMS.map(p => ({ ...p, fancy: FANCY[p.id]?.[1] })));
+const input = JSON.stringify(PROBLEMS);
 const run = spawnSync(process.env.PYTHON || 'python3', ['-c', HARNESS + driver], { input, encoding: 'utf8' });
 process.stdout.write(run.stdout + run.stderr);
-process.exit(run.status);
+if (run.status) process.exit(run.status);
+
+// ── Other languages. specs.js must cover every problem (regenerate it with tools/specs.py), its expected answers
+// must be what the Python reference returns, every JavaScript starter must run, and every solution under
+// solutions/<language>/ must pass, for each language whose toolchain is installed here.
+const { LANGS, programFiles, readRun } = createRequire(import.meta.url)('./langs.js');
+const { SPECS, PYTHON_ONLY } = new Function(readFileSync(new URL('./specs.js', import.meta.url), 'utf8') + '; return { SPECS, PYTHON_ONLY };')();
+const RUNNERS = JSON.parse(readFileSync(new URL('./runners.json', import.meta.url), 'utf8'));
+const lbad = [];
+const missing = ids.filter(id => !SPECS[id] && !PYTHON_ONLY[id]), extra = Object.keys({ ...SPECS, ...PYTHON_ONLY }).filter(id => !ids.includes(id));
+if (missing.length || extra.length) lbad.push(`specs.js is out of date (run tools/specs.py): new ${missing.join(', ') || '-'}; gone ${extra.join(', ') || '-'}`);
+const has = cmd => spawnSync('sh', ['-c', `command -v ${cmd}`]).status === 0;
+const wayFor = lang => (RUNNERS[lang] || []).find(w => has(w.needs));
+function runSpec(lang, id, code) {
+  const way = wayFor(lang), dir = mkdtempSync(join(tmpdir(), `verify-${lang}-`));
+  try {
+    for (const [f, src] of Object.entries(programFiles(LANGS[lang], SPECS[id], code))) writeFileSync(join(dir, f), src);
+    let r;
+    for (const [k, step] of way.steps.entries()) {
+      r = spawnSync(step[0], step.slice(1), { cwd: dir, encoding: 'utf8', timeout: 120000 });
+      if (r.status !== 0 && k < way.steps.length - 1) return { error: 'did not compile: ' + (r.stderr || '').slice(0, 800) };
+    }
+    return readRun(SPECS[id], LANGS[lang], r.stdout || '', r.stderr || '');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+const byId = Object.fromEntries(PROBLEMS.map(p => [p.id, p]));
+for (const id of Object.keys(SPECS)) {
+  const py = runSpec('python', id, byId[id].solution);
+  const wrong = py.error || py.results.find(r => !r.ok);
+  if (wrong) lbad.push(`${id}: the Python reference fails its own spec: ${JSON.stringify(wrong).slice(0, 300)}`);
+  const js = runSpec('javascript', id, LANGS.javascript.starter(SPECS[id]));
+  if (js.error || js.results.some(r => r.err?.startsWith('Did not run'))) lbad.push(`${id}: the JavaScript starter does not run`);
+}
+const solved = {}, skipped = new Set();
+for (const lang of existsSync(new URL('./solutions', import.meta.url)) ? readdirSync(new URL('./solutions', import.meta.url)) : []) {
+  if (!LANGS[lang]) { lbad.push(`solutions/${lang}: no such language in langs.js`); continue; }
+  if (!wayFor(lang)) { skipped.add(lang); continue; }
+  for (const file of readdirSync(new URL(`./solutions/${lang}`, import.meta.url))) {
+    const id = file.replace(/\.[^.]+$/, '');
+    if (!SPECS[id]) { lbad.push(`solutions/${lang}/${file}: no language-neutral tests for ${id}`); continue; }
+    const r = runSpec(lang, id, readFileSync(new URL(`./solutions/${lang}/${file}`, import.meta.url), 'utf8'));
+    const wrong = r.error || r.results.find(x => !x.ok);
+    if (wrong) lbad.push(`solutions/${lang}/${file}: ${JSON.stringify(wrong).slice(0, 300)}`);
+    else solved[lang] = (solved[lang] || 0) + 1;
+  }
+}
+if (lbad.length) { console.log('FAIL languages\n' + lbad.join('\n')); process.exit(1); }
+console.log(`${Object.keys(SPECS).length} problems in every language (${Object.keys(PYTHON_ONLY).length} Python-only); solutions pass: ` +
+  Object.entries(solved).map(([l, n]) => `${LANGS[l].name} ${n}`).join(', ') + (skipped.size ? `; not checked, no toolchain here: ${[...skipped].join(', ')}` : ''));

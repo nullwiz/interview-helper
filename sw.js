@@ -3,7 +3,7 @@
 // edit to a lesson or a problem shows on the next reload.
 // Change VERSION whenever a file under vendor/ changes, so browsers drop the old copies. The lesson recordings are
 // not kept here: re-recording a chapter rewrites the same file name.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const KEEP = /\/vendor\//;
 
 self.addEventListener('install', () => self.skipWaiting());

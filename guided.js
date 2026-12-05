@@ -1,6 +1,6 @@
 // Guided lessons: a voice walks through runnable code, and the lines it is talking about light up.
 // Loaded before index.html's own script, which supplies h, $, load, save, loadSet, saveSet, meter, rich,
-// codeBlock, callPython, toast, renderSide, CodeMirror, streamLLM, PROBLEMS and DESIGNS by the time
+// codeBlock, callPython, toast, renderSide, CodeMirror, streamLLM, and PROBLEMS by the time
 // anything here runs.
 //
 // The voice is pre-rendered audio (tools/narrate.py writes audio/guided and guided-audio.js), so listening
@@ -146,9 +146,8 @@ function renderGuided(g) {
 
   function system() {
     const c = g.chapters[st.ch], [kind, id] = (g.for || '').split('/');
-    const d = kind === 'd' && DESIGNS.find(x => x.id === id), p = kind === 'p' && PROBLEMS.find(x => x.id === id);
-    const background = d ? `THE WRITTEN VERSION OF THIS TOPIC\n${d.reqs}\n\n${d.worked || d.steps.join('\n')}\n\nWhat interviewers push on:\n${d.deep.map(([a, b]) => `Q: ${a}\nA: ${b}`).join('\n')}`
-      : p ? `THE PRACTICE PROBLEM THIS LESSON BELONGS TO\n${p.prompt}\n\nInsight:\n${p.insight}\n\nReference solution:\n${p.solution}` : '';
+    const p = kind === 'p' && PROBLEMS.find(x => x.id === id);
+    const background = p ? `THE PRACTICE PROBLEM THIS LESSON BELONGS TO\n${p.prompt}\n\nInsight:\n${p.insight}\n\nReference solution:\n${p.solution}` : '';
     return `You are the voice of a guided interview-prep lesson called "${g.title}". The listener paused it to ask you something. They are a senior engineer preparing for interviews, and your reply is read aloud, so write for the ear.
 
 - Answer directly in two to four short sentences of plain English. No markdown, lists or headings.
@@ -421,7 +420,7 @@ ${background}`;
     const c = g.chapters[i], next = g.chapters[i + 1];
     drawTabs();
     sayEls = c.say.map((s, k) => h('p', { className: 'g-s', onclick: () => play(k) }, ...guidedShown(s)));
-    const title = id => (id[0] === 'p' ? PROBLEMS : DESIGNS).find(x => x.id === id.slice(2))?.title.replace(/^[A-Z]?\d+\.\s*/, '');
+    const title = id => PROBLEMS.find(x => x.id === id.slice(2))?.title.replace(/^[A-Z]?\d+\.\s*/, '');
     script.replaceChildren(
       h('div', { className: 'kicker' }, `${g.title} · chapter ${i + 1} of ${g.chapters.length}`),
       h('h1', {}, c.title),
@@ -432,7 +431,7 @@ ${background}`;
         : h('div', { className: 'next-bar g-next g-practice' },
           h('div', {}, h('div', { className: 'label' }, 'That was the last chapter. Now do it without the voice:'),
             ...(g.practice || []).filter(title).map(id => h('a', { className: 'nav-link', href: '#' + id }, title(id))),
-            g.for && h('a', { className: 'nav-link', href: '#' + g.for }, 'The written version: ' + title(g.for)))),
+            g.for && h('a', { className: 'nav-link', href: '#' + g.for }, 'The practice problem: ' + title(g.for)))),
     );
     script.scrollTop = 0;
     cm = null; lit = []; cardEls = [];
@@ -478,7 +477,6 @@ ${background}`;
 
   // ── The start screen: one press starts the voice (browsers want a press before any sound anyway)
   const heard = guidedHeard(g), resume = st.ch > 0 && !guidedLessonDone(g);
-  const [kind] = (g.for || '').split('/');
   const startLabel = () => voiceOn() ? (resume ? `Continue at chapter ${st.ch + 1}` : heard === g.chapters.length ? 'Listen again' : 'Start listening')
     : resume ? `Continue reading at chapter ${st.ch + 1}` : 'Start reading';
   const startBtn = h('button', { className: 'big', onclick: () => play(0) }, h('span', { innerHTML: guidedIcon('M7 4v16l13-8z') }), startLabel());
@@ -489,7 +487,7 @@ ${background}`;
     h('div', { className: 'rowx' }, startBtn,
       h('button', { className: 'ghost-link', onclick: () => uncover() }, 'Read it without sound'),
       resume && h('button', { className: 'ghost-link', onclick: () => open(0, true) }, 'Start from chapter 1'),
-      g.for && h('a', { className: 'ghost-link', href: '#' + g.for }, kind === 'd' ? 'The written version' : 'The practice problem')),
+      g.for && h('a', { className: 'ghost-link', href: '#' + g.for }, 'The practice problem')),
     h('div', { className: 'keys' },
       h('span', {}, h('kbd', {}, 'Space'), 'play / pause'), h('span', {}, h('kbd', {}, '←'), h('kbd', {}, '→'), 'sentence'),
       h('span', {}, h('kbd', {}, 'Ctrl'), h('kbd', {}, 'Enter'), 'run the code'), h('span', {}, h('kbd', {}, 'T'), 'interrupt and ask a question out loud'))));

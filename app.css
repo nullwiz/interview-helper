@@ -7,8 +7,6 @@
   --accent: #f0b34a; --accent-ink: #1d1503; --glow: rgba(240, 179, 74, .13);
   --ok: #9ccf8a; --bad: #f08f7c;
   --c-k: #f0a868; --c-s: #a9cc85; --c-c: #7b7566; --c-n: #d7a8e6; --c-f: #8cc4ea; --c-d: #f0b34a; --c-v: #c9a98f;
-  --k-client: #8cc4ea; --k-edge: #b9a8ff; --k-service: #9ccf8a; --k-worker: #c3d672; --k-data: #f0b34a;
-  --k-cache: #f08fa3; --k-queue: #6fd2d8; --k-blob: #c9b49a; --k-external: #9d9585;
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
@@ -22,8 +20,6 @@
     --accent: #a8650a; --accent-ink: #fff8ea; --glow: rgba(196, 128, 20, .14);
     --ok: #3f7a2c; --bad: #b3402b;
     --c-k: #a4500e; --c-s: #456f1f; --c-c: #948c78; --c-n: #7c3f96; --c-f: #1f6391; --c-d: #a8650a; --c-v: #85603f;
-    --k-client: #1f6391; --k-edge: #6a4fc4; --k-service: #3f7a2c; --k-worker: #6f7d14; --k-data: #a8650a;
-    --k-cache: #b83a5a; --k-queue: #17808a; --k-blob: #85603f; --k-external: #6f6857;
   }
 }
 * { box-sizing: border-box }
@@ -68,7 +64,6 @@ kbd { font-size: 11px; padding: 1px 6px; border: 1px solid var(--line-2); border
 .side { position: sticky; top: var(--top); height: calc(100dvh - var(--top)); overflow-y: auto; border-right: 1px solid var(--line);
         padding: 12px 12px 28px; background: var(--bg) }
 .page { width: 100%; max-width: 800px; margin: 0 auto; padding: 34px clamp(16px, 4vw, 40px) 120px }
-.page.wide { max-width: 1040px }
 .page.home { max-width: 900px }
 .scrim { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, .5) }
 
@@ -231,42 +226,9 @@ div.CodeMirror-selected { background: color-mix(in srgb, var(--accent) 28%, tran
 .acc.plain > summary { font-weight: 500; font-size: 16px }
 .acc.plain { background: var(--bg) }
 .num { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line-2); display: grid; place-items: center; font: 600 12px var(--mono); color: var(--muted); flex: none }
-.scratch { display: block; width: 100%; min-height: 130px; padding: 14px; resize: vertical; font: 13.5px/1.6 var(--mono); color: var(--text);
-           background: var(--panel); border: 1px dashed var(--line-2); border-radius: 12px }
-.scratch::placeholder { color: var(--muted) }
 .postit { white-space: pre-line; font: 13px/1.5 var(--mono); background: #FFF4B8; color: #2A2410; border-radius: 3px; padding: 12px 14px; margin: 0 0 14px;
           box-shadow: 0 2px 10px rgba(0, 0, 0, .25); max-width: 440px; transform: rotate(-.35deg) }
 
-/* ── Diagram: new boxes settle in, new arrows draw themselves */
-.k-client { --k: var(--k-client) } .k-edge { --k: var(--k-edge) } .k-service { --k: var(--k-service) } .k-worker { --k: var(--k-worker) } .k-data { --k: var(--k-data) }
-.k-cache { --k: var(--k-cache) } .k-queue { --k: var(--k-queue) } .k-blob { --k: var(--k-blob) } .k-external { --k: var(--k-external) }
-.stepper { display: flex; align-items: center; gap: 0; margin: 4px 0 12px }
-.stepper button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--bg); color: var(--muted); font: 600 12px var(--mono); padding: 0 }
-.stepper button.reached { border-color: var(--text); color: var(--text) }
-.stepper button.current { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) }
-.stepper i { width: 36px; height: 1px; background: var(--line-2) }
-.stepper i.reached { background: var(--text) }
-.caption { min-height: 3.2em; margin: 0 0 12px; color: var(--soft); font: 17px/1.5 var(--serif) }
-.sheet { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 8px }
-.diagram { display: block; width: 100%; min-width: 640px }
-.anatomy { display: block; width: 100%; height: 560px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg) }
-.diagram .node rect { fill: var(--panel); stroke: var(--k); stroke-width: 1.6 }
-.diagram .node circle { fill: var(--k) }
-.diagram .node { cursor: pointer; outline: none }
-.diagram .node:hover rect, .diagram .node:focus rect, .diagram .node.picked rect { fill: var(--raised); stroke-width: 2.6 }
-.diagram .node text { fill: var(--text); font: 500 13px var(--sans) }
-.diagram .edge line { stroke: var(--muted); stroke-width: 1.6 }
-.diagram .edge text { fill: var(--soft); font: 11.5px var(--sans); paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round }
-.diagram marker path { fill: var(--muted) }
-.diagram .edge.new line { stroke: var(--text); stroke-width: 2.2; stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: draw .7s .15s ease-out forwards }
-.diagram .node.new { animation: settle .45s ease-out both; transform-box: fill-box; transform-origin: center }
-.diagram .node.new rect { stroke-width: 2.8 }
-@keyframes draw { to { stroke-dashoffset: 0 } }
-@keyframes settle { from { opacity: 0; transform: scale(.94) } }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 12.5px; color: var(--muted) }
-.legend i { display: inline-block; width: 11px; height: 11px; border: 2px solid var(--k); border-radius: 3px; margin-right: 6px; vertical-align: -1px }
-.pick { margin-top: 12px; padding: 12px 14px; border-left: 2px solid var(--line-2); background: var(--bg); border-radius: 0 10px 10px 0; color: var(--soft) }
-.pick strong { color: var(--text) }
 
 /* ── Flashcards */
 .deck-head { display: flex; align-items: center; gap: 12px; margin: 8px 0 18px; color: var(--soft) }
@@ -445,7 +407,6 @@ body.drawer .side { transform: none; box-shadow: 12px 0 40px rgba(0, 0, 0, .4) }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
-  .diagram .edge.new line { stroke-dashoffset: 0 }
   .g-viz.speaking i { height: 14px }
 }
 
@@ -470,3 +431,9 @@ dialog.model-dlg { width: min(520px, calc(100vw - 24px)) }
 .g-out-h .g-status + .py-chip { margin-left: 0 }
 @keyframes py-pulse { to { opacity: .3 } }
 @media (prefers-reduced-motion: reduce) { .py-chip[data-state="loading"]::before { animation: none } }
+
+/* Languages: the picker in the editor bar, and why a language can't run a problem here. */
+.lang-pick { width: auto; margin: 0 6px 0 0; padding: 4px 8px; font: 500 13px var(--sans) }
+.file-name { font: 12.5px var(--mono); color: var(--muted) }
+.lang-note { padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--raised); color: var(--soft); font-size: 14px }
+.nav-link.py-only > span:first-child { opacity: .5 }

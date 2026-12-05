@@ -1,0 +1,17 @@
+{
+  "_": "How each language runs on your machine, used by ./run (the page's Run button) and verify.mjs. Each language lists one or more ways; the first whose program is installed is used. Steps run in a fresh folder holding the files langs.js wrote; the last step's output is read.",
+  "python": [{ "needs": "python3", "steps": [["python3", "main.py"]] }],
+  "javascript": [{ "needs": "node", "steps": [["node", "main.js"]] }],
+  "typescript": [
+    { "needs": "deno", "steps": [["deno", "run", "--quiet", "--no-check", "main.ts"]] },
+    { "needs": "node", "min": "22.6", "steps": [["node", "--experimental-strip-types", "--no-warnings", "main.ts"]] }
+  ],
+  "go": [{ "needs": "go", "steps": [["go", "run", "main.go", "driver.go"]] }],
+  "java": [{ "needs": "java", "steps": [["java", "Main.java"]] }],
+  "cpp": [
+    { "needs": "g++", "steps": [["g++", "-std=c++17", "-O2", "-o", "main", "main.cpp"], ["./main"]] },
+    { "needs": "clang++", "steps": [["clang++", "-std=c++17", "-O2", "-o", "main", "main.cpp"], ["./main"]] }
+  ],
+  "rust": [{ "needs": "rustc", "steps": [["rustc", "--edition", "2021", "-O", "-o", "main", "main.rs"], ["./main"]] }],
+  "ruby": [{ "needs": "ruby", "steps": [["ruby", "main.rb"]] }]
+}

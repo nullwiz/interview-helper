@@ -90,10 +90,14 @@ Use these on top of the loop when the topic is interview prep.
   (about 25 minutes for coding, 45 for design) and keep the interviewer's role: no
   hints they did not earn, follow-ups after a correct answer.
 - **Inside this repository** (interview-helper), use its material instead of making
-  problems up: `grind-data.js` has the problems with tests and reference solutions,
-  `design-data.js` the designs and flashcards, `guided-data.js` the lessons. Never show
-  a reference solution until the user has their own passing attempt or asks for it
-  with "just tell me". `node verify.mjs` shows how the tests are run.
+  problems up: `grind-data.js` has the problems with Python tests, reference solutions
+  and the flashcards, `guided-data.js` the lessons. Ask which language the user
+  interviews in. `specs.js` has language-neutral tests for most problems, and
+  `langs.js` turns them into a starter and a test driver for JavaScript, TypeScript,
+  Go, Java, C++, Rust or Ruby (`runners.json` has the commands; `node verify.mjs` shows
+  how they are run). Never show a reference solution until the user has their own
+  passing attempt or asks for it with "just tell me"; `solutions/<language>/` has some
+  in other languages.
 
 ## Evaluation rules — be strict
 

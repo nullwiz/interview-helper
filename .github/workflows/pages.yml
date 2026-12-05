@@ -28,8 +28,7 @@ jobs:
           mkdir -p _site/app
           cp site/index.html _site/
           cp index.html app.css *.js _site/app/
-          cp -r vendor audio pdfs _site/app/
-          mkdir -p _site/app/anatomy && cp anatomy/*.html _site/app/anatomy/   # the built figures, not their sources
+          cp -r vendor audio pdfs solutions _site/app/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
